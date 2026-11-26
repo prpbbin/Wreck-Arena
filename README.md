@@ -3,7 +3,8 @@
 Isometric pixel car combat in the browser: arenas, races and a long muddy forest rally.
 One HTML file, no build step, no dependencies besides two Google Fonts.
 
-**Play:** https://ank8dev.github.io/Wreck-Arena/
+Runs as a private **Telegram Mini App**: the page at https://ank8dev.github.io/Wreck-Arena/ only starts inside Telegram,
+and only for the Telegram users listed in `TG_ALLOW` in `index.html`. Anyone else sees their Telegram ID and "no access".
 
 ## Modes
 
@@ -19,5 +20,10 @@ One HTML file, no build step, no dependencies besides two Google Fonts.
 
 ## Saves
 
-Progress is stored in the browser (localStorage), under the name you sign in with.
-On this GitHub Pages copy there is no cloud sync: the cloud save only works in the Claude-hosted version.
+Progress is saved to Telegram CloudStorage (per Telegram account, per bot), with a local copy in the webview.
+The same Telegram account on a phone and on a computer shares one save.
+
+## Access
+
+The allow-list is checked in the page itself (there is no server), so it keeps strangers out of the normal path
+but is not real security: the code is public at the Pages URL.

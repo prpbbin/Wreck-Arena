@@ -154,7 +154,9 @@ button:focus-visible{outline:3px solid var(--c);outline-offset:2px}
 .menu-acct .pxbtn{font-size:8px;padding:7px 9px}
 #menuCloud{color:#8a7a66}#menuCloud.ok{color:#8fb36a}
 #login{position:absolute;inset:0;z-index:60;display:flex;align-items:flex-start;justify-content:center;padding-top:5vh;background:rgba(8,5,3,.86)}
-#login.hidden{display:none}
+#login.hidden,#gate.hidden{display:none}
+#gate{position:absolute;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;background:#0f0a07}
+#gateMsg b{color:var(--y)}
 .lg-box{background:var(--panel);border:4px solid #0a0705;box-shadow:inset 0 0 0 3px #3a2a1e;padding:16px 18px;width:min(440px,92%);text-align:center}
 .lg-box h2{font-family:"Press Start 2P",monospace;font-size:16px;font-weight:400;color:var(--y);margin:0 0 10px}
 .lg-box p{font-size:15px;color:var(--mute);margin:0 0 8px;line-height:1.25}
@@ -251,6 +253,7 @@ body:not(.touchy) #trainBtn{top:6px}
   </div>
 </section>
 
+<div id="gate" class="hidden"><div class="lg-box"><h2 class="worn">WRECK ARENA</h2><p id="gateMsg"></p></div></div>
 <div id="login" class="hidden"><div class="lg-box">
   <h2 class="worn">ВХОД</h2>
   <p>Одно имя = один аккаунт. Введи то же имя на другом устройстве, и прогресс вернётся.</p>
@@ -516,7 +519,49 @@ function updateAcctUI(){
  const n=$('#lgCloud');if(n)n.textContent=cloudState==='off'?'Облако сейчас недоступно: аккаунт будет только на этом устройстве.':cloudState==='wait'?'Подключаюсь к облаку...':'';
 }
 // on start: connect, then pull the newer copy (another device may have played since)
+// =================== Telegram: the GitHub Pages copy runs only as a Telegram Mini App ===================
+// Saves go to Telegram's CloudStorage (per Telegram user, per bot), so no name sign-in is needed there.
+// Only the people in TG_ALLOW may play. Without a server this check runs in the page itself:
+// it keeps strangers out of the normal path, it is not real security.
+const TG_ONLY=/github\.io$/.test(location.hostname)||/[?&]tg=1/.test(location.search);
+const TG_ALLOW=[]; // Telegram user ids (numbers) or '@username', lowercase
+let TGW=null;
+let hapT=0;
+const haptic=(k,ms)=>{const t=performance.now();if(k!=='light'&&t-hapT<150)return;hapT=t;try{if(TGW&&TGW.HapticFeedback)TGW.HapticFeedback.impactOccurred(k);else if(navigator.vibrate)navigator.vibrate(ms);}catch(_){}};
+function gate(html){$('#gate').classList.remove('hidden');$('#gateMsg').innerHTML=html;}
+function loadTgScript(){return new Promise(res=>{if(window.Telegram&&window.Telegram.WebApp)return res(true);const sc=document.createElement('script');sc.src='https://telegram.org/js/telegram-web-app.js';sc.onload=()=>res(true);sc.onerror=()=>res(false);document.head.appendChild(sc);});}
+// CloudStorage keeps up to 4096 characters per key, so the save is cut into chunks
+function tgCloudAdapter(cs){
+ const call=(fn,...a)=>new Promise((res,rej)=>cs[fn](...a,(err,v)=>err?rej({code:'unavailable',message:String(err)}):res(v)));
+ return {doc:()=>({
+  get:async()=>{const n=+(await call('getItem','sn'))||0;if(!n)return {exists:false,data:()=>undefined};
+   const keys=Array.from({length:n},(_,i)=>'s'+i),parts=await call('getItems',keys),txt=keys.map(k=>parts[k]||'').join('');
+   let d=null;try{d=JSON.parse(txt);}catch(e){}return {exists:!!d,data:()=>d||undefined};},
+  set:async d=>{const txt=JSON.stringify(d),n=Math.ceil(txt.length/4000);
+   for(let i=0;i<n;i++)await call('setItem','s'+i,txt.slice(i*4000,(i+1)*4000));await call('setItem','sn',String(n));}})};
+}
+async function tgBoot(){
+ gate('Подключение к Telegram...');
+ const ok=await loadTgScript();TGW=ok&&window.Telegram?window.Telegram.WebApp:null;
+ if(!TGW||!TGW.initData){gate('Эта игра открывается только через Telegram-бота.');return false;}
+ try{TGW.ready();TGW.expand();TGW.disableVerticalSwipes&&TGW.disableVerticalSwipes();TGW.setHeaderColor&&TGW.setHeaderColor('#0f0a07');TGW.setBackgroundColor&&TGW.setBackgroundColor('#0f0a07');}catch(e){}
+ const u=(TGW.initDataUnsafe&&TGW.initDataUnsafe.user)||{},id=String(u.id||''),un=u.username?'@'+u.username.toLowerCase():'';
+ if(!TG_ALLOW.some(a=>String(a).toLowerCase()===id||String(a).toLowerCase()===un)){
+  gate(`Нет доступа.<br>Твой Telegram ID: <b>${id.replace(/\D/g,'')}</b>${un?`<br>Username: <b>${un.replace(/[^@\w]/g,'')}</b>`:''}`);return false;}
+ $('#gate').classList.add('hidden');
+ acct=cleanName(u.first_name||u.username||'Игрок')||'Игрок';
+ cloud=TGW.CloudStorage?tgCloudAdapter(TGW.CloudStorage):null;cloudState=cloud?'on':'off';
+ $('#acctBtn').classList.add('hidden');updateAcctUI();
+ return true;
+}
 (async()=>{
+ if(TG_ONLY){if(!(await tgBoot()))return;
+  if(!cloud)return;
+  try{const snap=await withTimeout(cloud.doc().get(),10000),d=snap.exists?snap.data():null;
+   if(d&&d.save&&(+d.t||0)>(save.t||0)){save=parseSave(d.save);try{localStorage.setItem(SAVE_KEY,JSON.stringify(save));}catch(e){}if(state==='menu'||state==='garage'||state==='help')go(state);}
+   else await pushCloud();
+  }catch(e){cloudState='err';updateAcctUI();}
+  return;}
  const tm=setTimeout(()=>{if(cloudState==='wait'){cloudState='off';updateAcctUI();}},10000);
  try{cloud=window.claude&&window.claude.use?await window.claude.use('db'):null;}catch(e){cloud=null;}
  clearTimeout(tm);cloudState=cloud?'on':'off';updateAcctUI();
@@ -1323,7 +1368,7 @@ function damage(c,amt,src){
  amt*=DMG_SCALE*c.s.armor;if(c.shield>0)amt*=0.15;
  if(c.mm.reactive&&c.reactCd<=0&&amt>=4&&src&&src!==c){amt*=0.5;c.reactCd=MK(c.mm.reactive,[10,8,6]);reactBurst(c);}
  c.hp-=amt;c.flash=0.08;
- if(c.isPlayer&&amt>4)try{navigator.vibrate&&navigator.vibrate(Math.min(60,amt*4));}catch(_){}
+ if(c.isPlayer&&amt>4)haptic(amt>12?'heavy':'medium',Math.min(60,amt*4));
  if(src&&src!==c){c.lastHit=src;c.lastHitT=4;src.dmgDealt+=amt;
   if(src.isPlayer){const pp=popups.find(q=>q.c===c&&q.t>0.5);if(pp){pp.v+=amt;pp.t=0.9;}else popups.push({c,v:amt,t:0.9});}}
  if(c.hp<=0)kill(c,'wreck');
@@ -2001,7 +2046,7 @@ function playerInput(){
  z.addEventListener('pointerup',end);z.addEventListener('pointercancel',end);
  addEventListener('resize',home);setTimeout(home,0);
  document.querySelectorAll('#btns button').forEach(b=>{const k=b.dataset.k;
-  const on=e=>{touch[k]=true;b.classList.add('on');try{b.setPointerCapture(e.pointerId);}catch(_){}e.preventDefault();try{navigator.vibrate&&navigator.vibrate(8);}catch(_){}};
+  const on=e=>{touch[k]=true;b.classList.add('on');try{b.setPointerCapture(e.pointerId);}catch(_){}e.preventDefault();haptic('light',8);};
   const off=()=>{touch[k]=false;b.classList.remove('on');};
   b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('lostpointercapture',off);b.addEventListener('contextmenu',e=>e.preventDefault());});
  document.addEventListener('gesturestart',e=>e.preventDefault());
