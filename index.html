@@ -524,12 +524,16 @@ function updateAcctUI(){
 // Only the people in TG_ALLOW may play. Without a server this check runs in the page itself:
 // it keeps strangers out of the normal path, it is not real security.
 const TG_ONLY=/github\.io$/.test(location.hostname)||/[?&]tg=1/.test(location.search);
-const TG_ALLOW=[]; // Telegram user ids (numbers) or '@username', lowercase
+const TG_ALLOW=[7191742371,1096444366]; // Telegram user ids (numbers) or '@username', lowercase: @properbirb, @antonsega
 let TGW=null;
 let hapT=0;
 const haptic=(k,ms)=>{const t=performance.now();if(k!=='light'&&t-hapT<150)return;hapT=t;try{if(TGW&&TGW.HapticFeedback)TGW.HapticFeedback.impactOccurred(k);else if(navigator.vibrate)navigator.vibrate(ms);}catch(_){}};
 function gate(html){$('#gate').classList.remove('hidden');$('#gateMsg').innerHTML=html;}
-function loadTgScript(){return new Promise(res=>{if(window.Telegram&&window.Telegram.WebApp)return res(true);const sc=document.createElement('script');sc.src='https://telegram.org/js/telegram-web-app.js';sc.onload=()=>res(true);sc.onerror=()=>res(false);document.head.appendChild(sc);});}
+// a copy of Telegram's script lives next to the game (telegram.org can be slow or blocked); the official URL is the fallback
+function loadScript(src,ms){return new Promise(res=>{const sc=document.createElement('script'),t=setTimeout(()=>res(false),ms);sc.src=src;sc.onload=()=>{clearTimeout(t);res(true);};sc.onerror=()=>{clearTimeout(t);res(false);};document.head.appendChild(sc);});}
+async function loadTgScript(){if(window.Telegram&&window.Telegram.WebApp)return true;
+ if(await loadScript('telegram-web-app.js',8000)&&window.Telegram)return true;
+ return (await loadScript('https://telegram.org/js/telegram-web-app.js',8000))&&!!window.Telegram;}
 // CloudStorage keeps up to 4096 characters per key, so the save is cut into chunks
 function tgCloudAdapter(cs){
  const call=(fn,...a)=>new Promise((res,rej)=>cs[fn](...a,(err,v)=>err?rej({code:'unavailable',message:String(err)}):res(v)));
@@ -543,6 +547,7 @@ function tgCloudAdapter(cs){
 async function tgBoot(){
  gate('Подключение к Telegram...');
  const ok=await loadTgScript();TGW=ok&&window.Telegram?window.Telegram.WebApp:null;
+ if(!ok){gate('Не удалось подключиться к Telegram. Закрой игру и открой снова.');return false;}
  if(!TGW||!TGW.initData){gate('Эта игра открывается только через Telegram-бота.');return false;}
  try{TGW.ready();TGW.expand();TGW.disableVerticalSwipes&&TGW.disableVerticalSwipes();TGW.setHeaderColor&&TGW.setHeaderColor('#0f0a07');TGW.setBackgroundColor&&TGW.setBackgroundColor('#0f0a07');}catch(e){}
  const u=(TGW.initDataUnsafe&&TGW.initDataUnsafe.user)||{},id=String(u.id||''),un=u.username?'@'+u.username.toLowerCase():'';
