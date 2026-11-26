@@ -129,7 +129,7 @@ button:focus-visible{outline:3px solid var(--c);outline-offset:2px}
 .keys kbd{font-family:"Press Start 2P",monospace;font-size:10px;background:#0a0705;border:2px solid var(--line);padding:6px 8px;color:var(--y);white-space:nowrap;justify-self:start}
 .tips{margin-top:14px;color:var(--mute);font-size:16px;line-height:1.5}
 .tips b{color:var(--ink);font-weight:600}
-#touch{position:fixed;inset:0;z-index:5;pointer-events:none}
+#touch{position:fixed;top:var(--ti,0px);left:var(--li,0px);right:var(--ri,0px);bottom:var(--bi,0px);z-index:5;pointer-events:none}
 #stickZone{position:absolute;left:0;top:12%;bottom:0;width:50%;pointer-events:auto;touch-action:none;-webkit-touch-callout:none}
 #stickBase{position:absolute;width:116px;height:116px;margin:-58px 0 0 -58px;border:3px solid rgba(232,220,196,.22);background:rgba(10,7,5,.22);box-shadow:inset 0 0 0 3px rgba(0,0,0,.25);opacity:.55;transition:opacity .15s}
 #stickBase.live{opacity:1;border-color:rgba(232,220,196,.45)}
@@ -171,9 +171,10 @@ button:focus-visible{outline:3px solid var(--c);outline-offset:2px}
 @keyframes fadeHint{80%{opacity:1}100%{opacity:0}}
 #app{position:fixed;left:0;top:0;width:100%;height:100%;overflow:hidden}
 body.playing{touch-action:none}
-#pauseBtn{position:fixed;top:6px;left:6px;z-index:6;font-size:9px;padding:6px 10px;min-height:40px;min-width:40px}
-#trainBtn{position:fixed;top:52px;left:6px;z-index:6;font-size:9px;padding:6px 10px;min-height:40px}
+#pauseBtn{position:fixed;top:calc(6px + var(--ti,0px));left:calc(6px + var(--li,0px));z-index:6;font-size:9px;padding:6px 10px;min-height:40px;min-width:40px}
+#trainBtn{position:fixed;top:calc(52px + var(--ti,0px));left:calc(6px + var(--li,0px));z-index:6;font-size:9px;padding:6px 10px;min-height:40px}
 body:not(.touchy) #trainBtn{top:6px}
+.screen{padding-top:var(--ti,0px);padding-left:var(--li,0px);padding-right:var(--ri,0px);box-sizing:border-box}
 .tp{max-width:760px}
 #tpRows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;margin:6px 0 12px}
 .tpr{display:grid;grid-template-columns:1fr 32px minmax(0,1.3fr) 32px;align-items:center;gap:5px;background:#150f0b;border:2px solid #0a0705;padding:2px 4px}
@@ -550,6 +551,11 @@ async function tgBoot(){
  if(!ok){gate('Не удалось подключиться к Telegram. Закрой игру и открой снова.');return false;}
  if(!TGW||!TGW.initData){gate('Эта игра открывается только через Telegram-бота.');return false;}
  try{TGW.ready();TGW.expand();TGW.disableVerticalSwipes&&TGW.disableVerticalSwipes();TGW.setHeaderColor&&TGW.setHeaderColor('#0f0a07');TGW.setBackgroundColor&&TGW.setBackgroundColor('#0f0a07');}catch(e){}
+ const ins=()=>{const a=TGW.safeAreaInset||{},c=TGW.contentSafeAreaInset||{},on=!!TGW.isFullscreen;
+  SAFE={t:on?(a.top||0)+(c.top||0):0,l:(a.left||0)+(c.left||0),r:(a.right||0)+(c.right||0),b:(a.bottom||0)};resize();};
+ for(const ev of ['safeAreaChanged','contentSafeAreaChanged','fullscreenChanged','viewportChanged'])try{TGW.onEvent(ev,ins);}catch(e){}
+ try{if(['ios','android','android_x'].includes(TGW.platform)&&TGW.isVersionAtLeast&&TGW.isVersionAtLeast('8.0')&&TGW.requestFullscreen)TGW.requestFullscreen();}catch(e){}
+ ins();
  const u=(TGW.initDataUnsafe&&TGW.initDataUnsafe.user)||{},id=String(u.id||''),un=u.username?'@'+u.username.toLowerCase():'';
  if(!TG_ALLOW.some(a=>String(a).toLowerCase()===id||String(a).toLowerCase()===un)){
   gate(`Нет доступа.<br>Твой Telegram ID: <b>${id.replace(/\D/g,'')}</b>${un?`<br>Username: <b>${un.replace(/[^@\w]/g,'')}</b>`:''}`);return false;}
@@ -588,6 +594,8 @@ function shadeStr(h,f,w){const c=rgb(h);let r=c[0]*f,g=c[1]*f,b=c[2]*f;if(w){r=l
 
 const cv=$('#game'), ctx=cv.getContext('2d');
 let VW=0,VH=0,PIX=2,HF=8,skyGrad=null;
+// screen insets in CSS px (notch, Telegram's floating buttons) and the same in canvas pixels for the HUD
+let SAFE={t:0,l:0,r:0,b:0},INS={t:0,l:0,r:0};
 const G={ctx,ox:0,oy:0};
 // world (x,y,z) -> screen. Physics lives on the flat x,y plane plus a height z; isometric is only how we draw it.
 const P=(x,y,z)=>[(x-y)*K+G.ox,(x+y)*K*0.5-z*K+G.oy];
@@ -2271,6 +2279,13 @@ function step(dt){
 
 // =================== render ===================
 let ROT=false,VPW=innerWidth,VPH=innerHeight;
+// Telegram full screen: its close/menu buttons float over the top, the notch eats a side.
+// In the rotated portrait layout the app's left edge is the phone's top.
+function applyInsets(){
+ const r=document.documentElement.style,a=ROT?{t:SAFE.r,l:SAFE.t,r:SAFE.b,b:SAFE.l}:SAFE;
+ r.setProperty('--ti',a.t+'px');r.setProperty('--li',a.l+'px');r.setProperty('--ri',a.r+'px');r.setProperty('--bi',a.b+'px');
+ const k=PIX||1;INS={t:Math.round(a.t/k),l:Math.round(a.l/k),r:Math.round(a.r/k)};
+}
 function layoutApp(){
  const w=innerWidth,h=innerHeight,app=$('#app');ROT=isTouch&&h>w;VPW=ROT?h:w;VPH=ROT?w:h;
  app.classList.toggle('mid',VPW<1020);app.classList.toggle('narrow',VPW<700);app.classList.toggle('short',VPH<520);app.style.setProperty('--vph',VPH+'px');
@@ -2280,7 +2295,7 @@ function layoutApp(){
 const toApp=e=>ROT?[e.clientY,innerWidth-e.clientX]:[e.clientX,e.clientY];
 function resize(){
  layoutApp();const w=VPW,h=VPH;PIX=isTouch?clamp(Math.min(w,h)/250,1,3):clamp(Math.floor(Math.min(w,h)/270),1,3);HF=8;
- VW=Math.ceil(w/PIX);VH=Math.ceil(h/PIX);cv.width=VW;cv.height=VH;cv.style.width=w+'px';cv.style.height=h+'px';ctx.imageSmoothingEnabled=false;
+ VW=Math.ceil(w/PIX);VH=Math.ceil(h/PIX);cv.width=VW;cv.height=VH;cv.style.width=w+'px';cv.style.height=h+'px';ctx.imageSmoothingEnabled=false;applyInsets();
  vigGrad=ctx.createRadialGradient(VW/2,VH*0.52,Math.min(VW,VH)*0.28,VW/2,VH*0.52,Math.max(VW,VH)*0.72);vigGrad.addColorStop(0,'rgba(0,0,0,0)');vigGrad.addColorStop(1,'rgba(6,3,1,.72)');
  skyGrad=ctx.createLinearGradient(0,0,0,VH);skyGrad.addColorStop(0,'#0a0604');skyGrad.addColorStop(1,'#2a1a10');
 }
@@ -2370,7 +2385,7 @@ function render(){
  postFx();
  if(!match.demo){
   for(const p of popups){if(!p.c)continue;const s=P(p.c.x,p.c.y,p.c.z+p.c.s.H+22+(0.9-p.t)*30);txt('-'+Math.max(1,Math.round(p.v)),s[0],s[1],p.v>12?'#c9923a':'#e8dcc4','center',HF);}
-  drawHUD();
+  {const sv=[VW,VH];ctx.save();ctx.translate(INS.l,INS.t);VW-=INS.l+INS.r;VH-=INS.t;try{drawHUD();}finally{ctx.restore();VW=sv[0];VH=sv[1];}} // keep the HUD out of the notch and Telegram's buttons
  }
 }
 const MINE_COL={kinetic:'#c8642a',spikemine:'#7fa3b8',empmine:'#cfe3ff',slickmine:'#8a9a4a',tarmine:'#9a5a8a'};
