@@ -12,7 +12,8 @@
   "path": "games/wreck-arena/",
   "cover": "games/wreck-arena/cover.png",
   "accent": "#e8742c",
-  "art": "games/wreck-arena/art.jpg"
+  "art": "games/wreck-arena/art.jpg",
+  "video": "games/wreck-arena/cover.mp4"
  },
  {
   "id": "hollow",

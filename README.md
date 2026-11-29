@@ -20,6 +20,12 @@ games/<id>/cover.png    square tile icon
 games/<id>/art.jpg      wide key art (16:9) that fills the screen when the game is selected
 ```
 
+## Themes
+
+The palette button at the top right opens the theme sheet: Жёлтая, Ночь, Неон, Мята, Закат, Светлая.
+Themes live in `THEMES` in `index.html` (page color, brand color, text on brand, two glow colors).
+The choice is saved locally and in CloudStorage (`pf_theme`), so both devices match.
+
 ## Adding a game
 
 1. Put the game in `games/<id>/index.html`, a square icon in `games/<id>/cover.png` and, optionally, wide key art in `games/<id>/art.jpg`.
@@ -65,6 +71,7 @@ Isometric pixel car combat: arenas, races and a long muddy forest rally.
   Shift ability, X/Ctrl handbrake, R gadget, C mod, T test panel in Training, P/Esc pause
 - Phone: joystick on the left, buttons on the right, landscape
 - Saves: Telegram CloudStorage (keys `s0..sN`, `sn`, kept from before the library), plus a local copy
+- Library video: `games/wreck-arena/cover.mp4`, 7 s of a demo match recorded from the game
 
 ### HOLLOW
 

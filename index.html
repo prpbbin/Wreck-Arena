@@ -12,13 +12,15 @@
    its title and a pill Play button at the bottom left, avatar and clock at the top right.
    The home tile is the brand screen: near-black with slow, soft yellow light. */
 :root{
+  /* --base page color, --yellow brand color, --on-brand text on it, --glow1/2 the drifting light (set by the theme) */
+  --base:#0c0c0e;--glow1:#f7c948;--glow2:#f7aa3c;--on-brand:#0c0c0e;
   --black:#0c0c0e;--yellow:#f7c948;--ink:#f3f3f1;--mute:rgba(243,243,241,.64);
   --accent:var(--yellow);
   --ti:0px;--li:0px;--ri:0px;--bi:0px;
   --ease:cubic-bezier(.2,.8,.2,1);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:var(--black);color:var(--ink);overflow:hidden;
+html,body{margin:0;height:100%;background:var(--base);transition:background .5s;color:var(--ink);overflow:hidden;
   font-family:Inter,system-ui,-apple-system,sans-serif;user-select:none;-webkit-user-select:none;-webkit-font-smoothing:antialiased}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
 
@@ -27,7 +29,7 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
   transition:opacity .6s var(--ease),transform 9s linear;transform:scale(1.03)}
 .bgl.on{opacity:1;transform:scale(1.1)}
 .bgl.blur{filter:blur(36px) saturate(1.3) brightness(.7);transform:scale(1.3)}
-.bgl.home{background:var(--black);transform:none}
+.bgl.home{background:var(--base);transform:none;transition:opacity .6s var(--ease),background .5s}
 /* a looping muted video over the key art, for games that have one */
 .bgl video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;image-rendering:pixelated;opacity:0;transition:opacity .6s var(--ease)}
 .bgl video.ready{opacity:1}
@@ -36,9 +38,9 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 #light{position:fixed;inset:0;pointer-events:none;overflow:hidden;transition:opacity .6s var(--ease)}
 body.game #light{opacity:0}
 #light i{position:absolute;border-radius:50%;filter:blur(60px);opacity:.55;will-change:transform}
-#light i:nth-child(1){width:70vmax;height:42vmax;right:-18vmax;top:-14vmax;background:radial-gradient(closest-side,rgba(247,201,72,.55),transparent);animation:drift1 22s ease-in-out infinite alternate}
-#light i:nth-child(2){width:55vmax;height:34vmax;left:-16vmax;bottom:-16vmax;background:radial-gradient(closest-side,rgba(247,170,60,.35),transparent);animation:drift2 26s ease-in-out infinite alternate}
-#light i:nth-child(3){width:40vmax;height:22vmax;right:10vmax;bottom:6vmax;background:radial-gradient(closest-side,rgba(255,226,140,.22),transparent);animation:drift3 30s ease-in-out infinite alternate}
+#light i:nth-child(1){width:70vmax;height:42vmax;right:-18vmax;top:-14vmax;background:radial-gradient(closest-side,color-mix(in srgb,var(--glow1) 55%,transparent),transparent);animation:drift1 22s ease-in-out infinite alternate}
+#light i:nth-child(2){width:55vmax;height:34vmax;left:-16vmax;bottom:-16vmax;background:radial-gradient(closest-side,color-mix(in srgb,var(--glow2) 35%,transparent),transparent);animation:drift2 26s ease-in-out infinite alternate}
+#light i:nth-child(3){width:40vmax;height:22vmax;right:10vmax;bottom:6vmax;background:radial-gradient(closest-side,color-mix(in srgb,var(--glow1) 22%,transparent),transparent);animation:drift3 30s ease-in-out infinite alternate}
 /* a thin luminous wave across the screen */
 #light svg{position:absolute;left:-5%;width:110%;top:30%;height:50%;opacity:.5}
 @keyframes drift1{to{transform:translate(-10vmax,6vmax) scale(1.1)}}
@@ -72,7 +74,7 @@ body.home #glow{opacity:0}
 #spacer{flex:1}
 #clock{font-family:Manrope,sans-serif;font-weight:600;font-size:15px}
 #ava{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;overflow:hidden;
-  background:var(--yellow);color:var(--black);font-family:Manrope,sans-serif;font-weight:700;font-size:15px;box-shadow:0 0 0 2px rgba(255,255,255,.85)}
+  background:var(--yellow);color:var(--on-brand);font-family:Manrope,sans-serif;font-weight:700;font-size:15px;box-shadow:0 0 0 2px rgba(255,255,255,.85)}
 #ava img{width:100%;height:100%;object-fit:cover}
 
 /* ---------- tile row ---------- */
@@ -83,7 +85,7 @@ body.home #glow{opacity:0}
   transition:width .3s var(--ease),height .3s var(--ease),box-shadow .3s,opacity .3s;opacity:.8;
   box-shadow:0 6px 18px rgba(0,0,0,.45)}
 .tile img{width:100%;height:100%;object-fit:cover;display:block}
-.tile.sel{width:108px;height:108px;opacity:1;box-shadow:0 0 0 3px var(--black),0 0 0 6px var(--ink),0 10px 28px rgba(0,0,0,.6)}
+.tile.sel{width:108px;height:108px;opacity:1;box-shadow:0 0 0 3px var(--base),0 0 0 6px var(--ink),0 10px 28px rgba(0,0,0,.6)}
 .tile.home{background:var(--yellow);display:grid;place-items:center}
 .tile.home svg{width:56%;height:56%}
 .tile.soon{background:rgba(255,255,255,.05);box-shadow:none;border:1.5px dashed rgba(255,255,255,.16);display:grid;place-items:center;opacity:1}
@@ -104,7 +106,7 @@ body.home #glow{opacity:0}
 #play{height:48px;padding:0 34px;border-radius:999px;background:var(--ink);color:var(--black);
   font-family:Manrope,sans-serif;font-weight:700;font-size:16px;display:inline-flex;align-items:center;gap:10px;
   box-shadow:0 8px 24px rgba(0,0,0,.4);transition:transform .15s,background .3s}
-body.home #play{background:var(--yellow)}
+body.home #play{background:var(--yellow);color:var(--on-brand)}
 #play:active{transform:scale(.96)}
 #play svg{width:13px;height:13px}
 #play[disabled]{opacity:.4}
@@ -112,7 +114,7 @@ body.home #play{background:var(--yellow)}
 #info b{font-weight:600;color:var(--ink)}
 
 /* ---------- launch and boot ---------- */
-#launch,#boot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:var(--black)}
+#launch,#boot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:var(--base);color:var(--ink)}
 #launch{z-index:50;opacity:0;pointer-events:none;transition:opacity .4s var(--ease)}
 #launch.on{opacity:1;pointer-events:auto}
 #launch img{width:120px;height:120px;border-radius:24px;object-fit:cover;box-shadow:0 18px 50px rgba(0,0,0,.6);transform:scale(.85);transition:transform .5s var(--ease)}
@@ -123,12 +125,41 @@ body.home #play{background:var(--yellow)}
 #boot{z-index:40;transition:opacity .5s var(--ease)}
 #boot.off{opacity:0;pointer-events:none}
 #boot::before{content:"";position:absolute;width:60vmin;height:60vmin;border-radius:50%;filter:blur(50px);
-  background:radial-gradient(closest-side,rgba(247,201,72,.35),transparent);animation:fade 1.2s var(--ease) both}
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--glow1) 35%,transparent),transparent);animation:fade 1.2s var(--ease) both}
 #boot svg{position:relative;width:76px;height:76px;animation:pop .9s var(--ease) both}
 #boot b{position:relative;font-family:Manrope,sans-serif;font-weight:700;font-size:26px;letter-spacing:-.01em;animation:rise 1s .25s var(--ease) both}
 @keyframes pop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
 @keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @keyframes fade{from{opacity:0}to{opacity:1}}
+
+/* light theme: the brand screen, boot and theme sheet go light */
+html.t-light body.home,html.t-light #boot,html.t-light #launch{--ink:#141416;--mute:rgba(20,20,22,.6)}
+html.t-light body.home .tile.soon{background:rgba(0,0,0,.04);border-color:rgba(0,0,0,.18)}
+html.t-light body.home .tile.soon i{color:rgba(0,0,0,.3)}
+html.t-light body.home #light i{opacity:.8}
+
+/* ---------- theme button and sheet ---------- */
+#themeBtn{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--ink) 12%,transparent);transition:background .2s}
+#themeBtn:active{background:color-mix(in srgb,var(--ink) 22%,transparent)}
+#themeBtn svg{width:18px;height:18px}
+#themes{position:fixed;inset:0;z-index:30;display:flex;align-items:flex-end;justify-content:center;
+  background:rgba(0,0,0,.45);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);opacity:0;pointer-events:none;transition:opacity .3s var(--ease)}
+#themes.on{opacity:1;pointer-events:auto}
+#sheet{width:min(720px,100%);margin:0 calc(var(--ri) + 16px) calc(var(--bi) + 16px) calc(var(--li) + 16px);padding:20px 22px 22px;border-radius:26px;
+  background:rgba(24,24,28,.92);color:#f3f3f1;box-shadow:0 30px 80px rgba(0,0,0,.5);transform:translateY(30px);transition:transform .35s var(--ease)}
+#themes.on #sheet{transform:none}
+#sheet header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+#sheet h2{margin:0;font-family:Manrope,sans-serif;font-weight:700;font-size:20px}
+#sheet header button{width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.1);font-size:18px;line-height:1}
+#tlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:14px}
+.th{display:flex;flex-direction:column;gap:8px;align-items:stretch;text-align:left}
+.th .pv{height:66px;border-radius:16px;position:relative;overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.08);transition:box-shadow .2s}
+.th .pv::before{content:"";position:absolute;width:120%;height:120%;right:-50%;top:-60%;border-radius:50%;filter:blur(14px);background:var(--g1);opacity:.6}
+.th .pv::after{content:"";position:absolute;width:90%;height:90%;left:-40%;bottom:-60%;border-radius:50%;filter:blur(14px);background:var(--g2);opacity:.45}
+.th .pv svg{position:absolute;left:12px;bottom:10px;width:24px;height:24px;z-index:1}
+.th span{font-family:Manrope,sans-serif;font-weight:600;font-size:14px;padding-left:2px}
+.th.on .pv{box-shadow:0 0 0 3px rgba(24,24,28,1),0 0 0 5px #f3f3f1}
+@media (max-height:430px){#sheet{padding:14px 18px 16px}#sheet header{margin-bottom:10px}.th .pv{height:52px}#tlist{grid-template-columns:repeat(6,1fr);gap:10px}}
 
 @media (orientation:portrait){
   #tabs{display:none}
@@ -143,13 +174,33 @@ body.home #play{background:var(--yellow)}
   #title{font-size:clamp(28px,5.2vw,50px)}
 }
 </style>
+<script>
+// Themes: page color, brand color, text on the brand color, two glow colors. Applied before first paint.
+const THEMES = {
+  yellow: {name: 'Жёлтая',   base: '#0c0c0e', brand: '#f7c948', on: '#0c0c0e', g1: '#f7c948', g2: '#f7aa3c'},
+  night:  {name: 'Ночь',     base: '#070b14', brand: '#7aaeff', on: '#06101f', g1: '#5b8cff', g2: '#3f4fd8'},
+  neon:   {name: 'Неон',     base: '#0b0710', brand: '#d58bff', on: '#14061f', g1: '#c86bff', g2: '#ff4fa3'},
+  mint:   {name: 'Мята',     base: '#06100d', brand: '#63e6be', on: '#04140e', g1: '#3fd8a6', g2: '#2bb3d9'},
+  sunset: {name: 'Закат',    base: '#110806', brand: '#ff9254', on: '#1c0b04', g1: '#ff8a4c', g2: '#ff4d6d'},
+  light:  {name: 'Светлая',  base: '#eeede8', brand: '#17171a', on: '#f7c948', g1: '#f7c948', g2: '#ffb36b', light: true},
+};
+function applyTheme(id) {
+  const t = THEMES[id] || THEMES.yellow, r = document.documentElement, st = r.style;
+  st.setProperty('--base', t.base); st.setProperty('--yellow', t.brand); st.setProperty('--on-brand', t.on);
+  st.setProperty('--glow1', t.g1); st.setProperty('--glow2', t.g2);
+  r.classList.toggle('t-light', !!t.light);
+  return THEMES[id] ? id : 'yellow';
+}
+let themeId = 'yellow';
+try { themeId = applyTheme(localStorage.getItem('pf-theme') || 'yellow'); } catch (e) {}
+</script>
 </head>
 <body class="home">
 <div class="bgl home on" id="bgA"></div><div class="bgl" id="bgB"></div>
 <div id="light">
   <i></i><i></i><i></i>
   <svg viewBox="0 0 1200 400" preserveAspectRatio="none">
-    <defs><linearGradient id="wg" x1="0" x2="1"><stop offset="0" stop-color="#f7c948" stop-opacity="0"/><stop offset=".55" stop-color="#f7c948" stop-opacity=".9"/><stop offset="1" stop-color="#f7c948" stop-opacity="0"/></linearGradient></defs>
+    <defs><linearGradient id="wg" x1="0" x2="1"><stop offset="0" style="stop-color:var(--glow1);stop-opacity:0"/><stop offset=".55" style="stop-color:var(--glow1);stop-opacity:.9"/><stop offset="1" style="stop-color:var(--glow1);stop-opacity:0"/></linearGradient></defs>
     <path id="wave1" d="M0 260 C 250 120, 500 340, 760 200 S 1100 120, 1200 180" fill="none" stroke="url(#wg)" stroke-width="1.4"/>
     <path id="wave2" d="M0 300 C 300 200, 520 360, 800 250 S 1080 190, 1200 230" fill="none" stroke="url(#wg)" stroke-width=".8" opacity=".6"/>
   </svg>
@@ -159,8 +210,8 @@ body.home #play{background:var(--yellow)}
 <!-- the logo: a soft yellow square with a rounded play mark -->
 <svg width="0" height="0" style="position:absolute"><defs>
   <symbol id="logo" viewBox="0 0 100 100">
-    <rect x="4" y="4" width="92" height="92" rx="28" fill="var(--logo-fill,#f7c948)"/>
-    <path d="M38 31 L68 50 L38 69 Z" fill="var(--logo-ink,#0c0c0e)" stroke="var(--logo-ink,#0c0c0e)" stroke-width="10" stroke-linejoin="round"/>
+    <rect x="4" y="4" width="92" height="92" rx="28" style="fill:var(--logo-fill,var(--yellow))"/>
+    <path d="M38 31 L68 50 L38 69 Z" style="fill:var(--logo-ink,var(--on-brand));stroke:var(--logo-ink,var(--on-brand))" stroke-width="10" stroke-linejoin="round"/>
   </symbol>
 </defs></svg>
 
@@ -169,6 +220,7 @@ body.home #play{background:var(--yellow)}
     <div id="brand"><svg><use href="#logo"/></svg><b>PlayMeen</b></div>
     <div id="tabs"><span>Игры</span></div>
     <div id="spacer"></div>
+    <button id="themeBtn" aria-label="Темы"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.8 1.8-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.8-1.7 1.8-1.7H17a4 4 0 0 0 4-4c0-4.4-4-8.2-9-8.2z"/><circle cx="7.5" cy="11" r="1.2" fill="currentColor"/><circle cx="10.5" cy="7.2" r="1.2" fill="currentColor"/><circle cx="15" cy="7.6" r="1.2" fill="currentColor"/></svg></button>
     <span id="clock"></span>
     <div id="ava">?</div>
   </div>
@@ -183,6 +235,11 @@ body.home #play{background:var(--yellow)}
     </div>
   </div>
 </div>
+
+<div id="themes"><div id="sheet">
+  <header><h2>Темы</h2><button id="themeClose" aria-label="Закрыть">&times;</button></header>
+  <div id="tlist"></div>
+</div></div>
 
 <div id="launch"><img id="lImg" alt=""><div class="bar"></div></div>
 <div id="boot"><svg><use href="#logo"/></svg><b>PlayMeen</b></div>
@@ -311,8 +368,41 @@ function buildRow() {
   }
 }
 
+// ---------- themes ----------
+function buildThemes() {
+  $('#tlist').replaceChildren(...Object.entries(THEMES).map(([id, t]) => {
+    const b = document.createElement('button');
+    b.className = 'th' + (id === themeId ? ' on' : ''); b.dataset.id = id;
+    b.innerHTML = `<div class="pv" style="background:${t.base};--g1:${t.g1};--g2:${t.g2}">` +
+      `<svg viewBox="0 0 100 100" style="--logo-fill:${t.brand};--logo-ink:${t.on}"><use href="#logo"/></svg></div><span>${t.name}</span>`;
+    b.onclick = () => setTheme(id);
+    return b;
+  }));
+}
+function setTheme(id) {
+  themeId = applyTheme(id);
+  document.querySelectorAll('.th').forEach(b => b.classList.toggle('on', b.dataset.id === themeId));
+  try { localStorage.setItem('pf-theme', themeId); } catch (e) {}
+  Platform.cloud('pf').set('theme', themeId).catch(() => {});   // same theme on the other device
+  Platform.haptic('select');
+}
+function openThemes() {
+  buildThemes();
+  $('#themes').classList.add('on');
+  Platform.back(closeThemes);
+  Platform.haptic('light');
+}
+function closeThemes() {
+  $('#themes').classList.remove('on');
+  Platform.back(null);
+}
+$('#themeBtn').onclick = openThemes;
+$('#themeClose').onclick = closeThemes;
+$('#themes').onclick = e => { if (e.target.id === 'themes') closeThemes(); };
+
 $('#play').onclick = launch;
 addEventListener('keydown', e => {
+  if ($('#themes').classList.contains('on')) { if (e.key === 'Escape') closeThemes(); return; }
   if (e.key === 'ArrowRight') select(sel + 1, true);
   else if (e.key === 'ArrowLeft') select(sel - 1, true);
   else if (e.key === 'Enter' || e.key === ' ') launch();
@@ -330,6 +420,8 @@ tick(); setInterval(tick, 15000);
   else ava.textContent = (me.name[0] || '?').toUpperCase();
   try { games = await (await fetch('games.json', {cache: 'no-cache'})).json(); } catch (e) { games = []; }
   items = [{home: true}, ...games];
+  // a theme picked on another device wins over this one's local copy
+  Platform.cloud('pf').get('theme').then(id => { if (id && THEMES[id] && id !== themeId) setTheme(id); }).catch(() => {});
   buildRow();
   select(0, 'force');           // always open on the brand screen
   Platform.back(null);
