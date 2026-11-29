@@ -37,7 +37,7 @@
       el = document.createElement('div');
       el.id = 'pf-gate';
       el.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;' +
-        'background:#0b0806;color:#d8ccb0;font:14px/1.6 "Press Start 2P",monospace;text-align:center;padding:24px';
+        'background:#0a0a0a;color:#f4f4f2;font:500 15px/1.6 Inter,system-ui,-apple-system,sans-serif;text-align:center;padding:24px';
       document.body.appendChild(el);
     }
     el.textContent = '';
@@ -60,8 +60,9 @@
     window.dispatchEvent(new Event('platform-insets'));
   }
 
-  P.boot = async function () {
-    gate('Подключение к Telegram...');
+  // quiet: the page shows its own splash while connecting, only errors cover it
+  P.boot = async function (opts) {
+    if (!(opts && opts.quiet)) gate('Подключение к Telegram...');
     let ok = !!(window.Telegram && window.Telegram.WebApp);
     if (!ok) ok = (await loadScript(ROOT + 'telegram-web-app.js', 8000)) && !!window.Telegram;
     if (!ok) ok = (await loadScript('https://telegram.org/js/telegram-web-app.js', 8000)) && !!window.Telegram;

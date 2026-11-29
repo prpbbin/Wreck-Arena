@@ -1,6 +1,6 @@
-# Игротека — private games library
+# HIVE — private games library
 
-A small console-style launcher (like a PlayStation or Xbox home screen) for private games,
+A console-style home screen in the spirit of PlayStation 5, black and yellow, for private games,
 running as a **Telegram Mini App** behind the bot. The page at https://ank8dev.github.io/Wreck-Arena/
 only starts inside Telegram, and only for the Telegram users listed in `ALLOW` in `platform/tg.js`.
 Anyone else sees their Telegram ID and "no access".
@@ -16,18 +16,20 @@ platform/tg.js          shared Telegram layer: access check, full screen, safe-a
                         Back button, haptics, chunked CloudStorage saves
 telegram-web-app.js     self-hosted copy of Telegram's script (telegram.org can be blocked)
 games/<id>/index.html   each game in its own folder
-games/<id>/cover.png    cover art for the shelf
+games/<id>/cover.png    square tile icon
+games/<id>/art.jpg      wide key art (16:9) that fills the screen when the game is selected
 ```
 
 ## Adding a game
 
-1. Put the game in `games/<id>/index.html` and a cover in `games/<id>/cover.png` (square or 4:3, pixel art scales sharply).
+1. Put the game in `games/<id>/index.html`, a square icon in `games/<id>/cover.png` and, optionally, wide key art in `games/<id>/art.jpg`.
+   Without key art the background is a blurred wash of the icon.
 2. Add an entry to `games.json`:
 
    ```json
    {"id": "my-game", "title": "MY GAME", "tagline": "One line about it", "genre": "Аркада",
     "meta": ["1 игрок", "сохранения в облаке"], "path": "games/my-game/",
-    "cover": "games/my-game/cover.png", "accent": "#4a9a6a"}
+    "cover": "games/my-game/cover.png", "art": "games/my-game/art.jpg", "accent": "#4a9a6a"}
    ```
 
 3. In the game, before its own script:
