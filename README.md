@@ -1,6 +1,6 @@
-# HIVE — private games library
+# VOLT — private games library
 
-A console-style home screen in the spirit of PlayStation 5, black and yellow, for private games,
+A console-style home screen in the spirit of PlayStation 5, in a yellow tech-noir theme, for private games,
 running as a **Telegram Mini App** behind the bot. The page at https://ank8dev.github.io/Wreck-Arena/
 only starts inside Telegram, and only for the Telegram users listed in `ALLOW` in `platform/tg.js`.
 Anyone else sees their Telegram ID and "no access".
