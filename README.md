@@ -1,27 +1,67 @@
-# Wreck Arena
+# Игротека — private games library
 
-Isometric pixel car combat in the browser: arenas, races and a long muddy forest rally.
-One HTML file, no build step, no dependencies besides two Google Fonts.
+A small console-style launcher (like a PlayStation or Xbox home screen) for private games,
+running as a **Telegram Mini App** behind the bot. The page at https://ank8dev.github.io/Wreck-Arena/
+only starts inside Telegram, and only for the Telegram users listed in `ALLOW` in `platform/tg.js`.
+Anyone else sees their Telegram ID and "no access".
 
-Runs as a private **Telegram Mini App**: the page at https://ank8dev.github.io/Wreck-Arena/ only starts inside Telegram,
-and only for the Telegram users listed in `TG_ALLOW` in `index.html`. Anyone else sees their Telegram ID and "no access".
+No build step: plain HTML files served by GitHub Pages.
 
-## Modes
+## Layout
 
-- Last Man Standing, Deathmatch, King of the Hill, Team Deathmatch, Duel, Sumo
-- Sprint: 5 laps through gates with weapons
-- Mud: 30 cars, 4 rounds on a huge forest loop, points for place, wrecks, damage, air time and leading
-- Training: a sandbox with dummies; switch car, tuning, gadget, mods and map on the fly
+```
+index.html              launcher: game shelf, hero card, Play button
+games.json              list of games shown on the shelf
+platform/tg.js          shared Telegram layer: access check, full screen, safe-area insets,
+                        Back button, haptics, chunked CloudStorage saves
+telegram-web-app.js     self-hosted copy of Telegram's script (telegram.org can be blocked)
+games/<id>/index.html   each game in its own folder
+games/<id>/cover.png    cover art for the shelf
+```
 
-## Controls
+## Adding a game
 
-- Keyboard: WASD or arrows to drive, Space or left mouse machine gun, Q or right mouse rocket, E mine, Shift ability, X/Ctrl handbrake, R gadget, C mod, T test panel in Training, P/Esc pause
-- Phone: joystick on the left, buttons on the right, works in landscape
+1. Put the game in `games/<id>/index.html` and a cover in `games/<id>/cover.png` (square or 4:3, pixel art scales sharply).
+2. Add an entry to `games.json`:
 
-## Saves
+   ```json
+   {"id": "my-game", "title": "MY GAME", "tagline": "One line about it", "genre": "Аркада",
+    "meta": ["1 игрок", "сохранения в облаке"], "path": "games/my-game/",
+    "cover": "games/my-game/cover.png", "accent": "#4a9a6a"}
+   ```
 
-Progress is saved to Telegram CloudStorage (per Telegram account, per bot), with a local copy in the webview.
-The same Telegram account on a phone and on a computer shares one save.
+3. In the game, before its own script:
+
+   ```html
+   <script src="../../platform/tg.js"></script>
+   <script>
+     (async () => {
+       const me = await Platform.boot();          // null if this person may not play
+       if (!me) return;
+       Platform.back(() => location.href = '../../');   // Telegram Back returns to the library
+       const save = Platform.cloud('my-game');     // per-game namespace
+       const data = await save.get('progress');    // string or ''
+       await save.set('progress', JSON.stringify({level: 3}));
+     })();
+   </script>
+   ```
+
+   Namespace and key names may use only letters, digits, `_` and `-`.
+
+4. Commit and push to `main`; the Pages workflow deploys in about a minute.
+
+## Games
+
+### Wreck Arena
+
+Isometric pixel car combat: arenas, races and a long muddy forest rally.
+
+- Modes: Last Man Standing, Deathmatch, King of the Hill, Team Deathmatch, Duel, Sumo, Sprint,
+  Mud (30 cars, 4 rounds on a huge forest loop), Training (sandbox with dummies)
+- Keyboard: WASD or arrows to drive, Space or left mouse machine gun, Q or right mouse rocket, E mine,
+  Shift ability, X/Ctrl handbrake, R gadget, C mod, T test panel in Training, P/Esc pause
+- Phone: joystick on the left, buttons on the right, landscape
+- Saves: Telegram CloudStorage (keys `s0..sN`, `sn`, kept from before the library), plus a local copy
 
 ## Access
 

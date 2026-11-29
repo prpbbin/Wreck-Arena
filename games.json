@@ -1,0 +1,12 @@
+[
+  {
+    "id": "wreck-arena",
+    "title": "WRECK ARENA",
+    "tagline": "Пиксельные битвы на машинах насмерть",
+    "genre": "Экшен / гонки",
+    "meta": ["8 режимов", "до 30 машин", "сохранения в облаке"],
+    "path": "games/wreck-arena/",
+    "cover": "games/wreck-arena/cover.png",
+    "accent": "#c8642a"
+  }
+]
