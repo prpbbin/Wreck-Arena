@@ -22,6 +22,8 @@ export class Shaft {
     const G = this.G, M = G.M, sc = G.scene;
     this.rec = REC.shaftHeight || 0;
     G.exposure = 1.7;
+    // 20 times the health of the house mode: here the danger is the darkness, not the bites
+    G.player.hp = G.player.maxHp = 2000;
     sc.background = new THREE.Color(0x030205);
     sc.fog = new THREE.FogExp2(0x07040c, 0.022);
     sc.environment = G.ENV; sc.environmentIntensity = 0.15;
@@ -136,7 +138,7 @@ export class Shaft {
     f.root.position.set(Math.cos(a) * rad, y, Math.sin(a) * rad);
     this.root.add(f.root);
     this.flyers.push({ m: f, pos: f.root.position, a, rad, w: (Math.random() < 0.5 ? -1 : 1) * (0.25 + Math.random() * 0.35), baseY: y,
-      t: Math.random() * 10, state: 'circle', cool: 2 + Math.random() * 3, bite: 0, dead: false });
+      t: Math.random() * 10, state: 'circle', cool: 4 + Math.random() * 5, bite: 0, dead: false });
   }
 
   // ---------------- per frame ----------------
@@ -267,7 +269,8 @@ export class Shaft {
         f.pos.x = Math.cos(f.a) * f.rad; f.pos.z = Math.sin(f.a) * f.rad;
         f.pos.y = f.baseY + Math.sin(f.t * 0.8) * 1.2;
         f.cool -= dt;
-        if (d < 10 && f.cool <= 0 && p.alive) { f.state = 'dive'; sfxPlay.screech(0.25); }
+        // only one flyer attacks at a time
+        if (d < 10 && f.cool <= 0 && p.alive && !this.flyers.some(o => o.state === 'dive')) { f.state = 'dive'; sfxPlay.screech(0.25); }
         f.m.root.rotation.y = Math.atan2(-Math.sin(f.a) * f.w, Math.cos(f.a) * f.w);
       } else if (f.state === 'dive') {
         const s = 6.5 * dt / (d || 1);
@@ -276,7 +279,7 @@ export class Shaft {
         if (d < 1.0) {
           G.damage(12); G.bloodBurst(f.pos.clone(), new THREE.Vector3(0, -1, 0), 4, 0.5);
           p.vel.x += dx / d * 4; p.vel.z += dz / d * 4;
-          f.state = 'back'; f.cool = 3 + Math.random() * 2;
+          f.state = 'back'; f.cool = 6 + Math.random() * 4;
         }
         if (d > 16) f.state = 'back';
       } else {

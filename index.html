@@ -28,6 +28,9 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 .bgl.on{opacity:1;transform:scale(1.1)}
 .bgl.blur{filter:blur(36px) saturate(1.3) brightness(.7);transform:scale(1.3)}
 .bgl.home{background:var(--black);transform:none}
+/* a looping muted video over the key art, for games that have one */
+.bgl video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;image-rendering:pixelated;opacity:0;transition:opacity .6s var(--ease)}
+.bgl video.ready{opacity:1}
 
 /* brand screen: soft light drifting slowly, like the PS5 home waves */
 #light{position:fixed;inset:0;pointer-events:none;overflow:hidden;transition:opacity .6s var(--ease)}
@@ -210,11 +213,23 @@ let front = $('#bgA'), back = $('#bgB');
 function setBackground(item) {
   back.className = 'bgl';
   back.style.backgroundImage = '';
+  back.querySelectorAll('video').forEach(v => { v.pause(); v.remove(); });
   if (item.home) back.classList.add('home');
   else {
     back.style.backgroundImage = `url("${item.art || item.cover}")`;
     if (!item.art) back.classList.add('blur');   // only a square icon: use it as a soft color wash
+    if (item.video) {
+      // muted + playsinline is what lets phones autoplay it; the key art stays underneath until it starts
+      const v = document.createElement('video');
+      v.muted = true; v.loop = true; v.playsInline = true; v.autoplay = true;
+      v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
+      v.src = item.video;
+      v.addEventListener('playing', () => v.classList.add('ready'), { once: true });
+      back.appendChild(v);
+      v.play().catch(() => {});
+    }
   }
+  front.querySelectorAll('video').forEach(v => setTimeout(() => { v.pause(); v.remove(); }, 700));
   void back.offsetWidth;                          // restart the slow zoom
   back.classList.add('on');
   front.classList.remove('on');

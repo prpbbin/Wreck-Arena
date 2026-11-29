@@ -40,7 +40,7 @@ function resize() {
   renderer.setSize(LW, LH, false);
   fx.setSize(LW, LH);
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
-  viewCam.left = 0; viewCam.right = LW; viewCam.top = LH; viewCam.bottom = 0; viewCam.updateProjectionMatrix();
+  viewCam.aspect = camera.aspect; viewCam.updateProjectionMatrix();
 }
 M.makeTextures(); M.makeMaterials();
 const ENV = M.makeEnv(renderer);
@@ -48,10 +48,13 @@ const fx = new CamFx(renderer);
 
 const camera = new THREE.PerspectiveCamera(72, 1, 0.05, 400);
 camera.rotation.order = 'YXZ';
-// weapon layer: a flat scene measured in screen pixels, drawn over the world
-const viewScene = new THREE.Scene(), viewCam = new THREE.OrthographicCamera(0, 427, 240, 0, -10, 10);
+// weapon layer: the gun and hands in their own small scene, drawn over the world (never clips into walls)
+const viewScene = new THREE.Scene(), viewCam = new THREE.PerspectiveCamera(58, 1, 0.01, 10);
+viewScene.environment = ENV; viewScene.environmentIntensity = 0.5;
+viewScene.add(new THREE.HemisphereLight(0xa898b8, 0x302838, 2.4));
+const viewKey = new THREE.DirectionalLight(0xfff1dc, 2.6); viewKey.position.set(1, 2, 1); viewScene.add(viewKey);
+const viewFill = new THREE.PointLight(0xffb060, 0, 3, 2); viewFill.position.set(0, 0.1, -0.7); viewScene.add(viewFill);
 const viewRoot = new THREE.Group(); viewScene.add(viewRoot);
-M.setCamera(camera);
 addEventListener('resize', resize); resize();
 
 
@@ -65,17 +68,17 @@ const G = {
 
 // ---------------- weapons ----------------
 const WEAPONS = {
-  shotgun: { name: 'Дробовик', mag: 6, reserve: 24, maxReserve: 60, pellets: 9, spread: 0.06, dmg: 13,
+  shotgun: { name: 'Дробовик', make: M.makeShotgun, mag: 6, reserve: 24, maxReserve: 60, pellets: 9, spread: 0.06, dmg: 13,
     rate: 0.85, reload: 2.0, kick: 0.07, snd: 'shotgun', range: 45, anim: 'pump' },
-  pistol: { name: 'Пистолет', mag: 12, reserve: Infinity, pellets: 1, spread: 0.014, dmg: 26,
+  pistol: { name: 'Пистолет', make: M.makePistol, mag: 12, reserve: Infinity, pellets: 1, spread: 0.014, dmg: 26,
     rate: 0.2, reload: 1.15, kick: 0.028, snd: 'pistol', range: 70, anim: 'slide' },
-  sniper: { name: 'Винтовка', mag: 5, reserve: Infinity, pellets: 1, spread: 0.03, adsSpread: 0, dmg: 999,
+  sniper: { name: 'Винтовка', make: M.makeSniper, mag: 5, reserve: Infinity, pellets: 1, spread: 0.03, adsSpread: 0, dmg: 999,
     rate: 0.7, reload: 1.5, kick: 0.13, snd: 'sniper', range: 260, anim: 'bolt' },
 };
 let arsenal = [], cur = null, switchT = 0;
 function makeArsenal(ids) {
   viewRoot.clear(); arsenal = ids.map(id => {
-    const def = WEAPONS[id], model = M.makeWeaponSprite(id);
+    const def = WEAPONS[id], model = def.make();
     model.root.visible = false; viewRoot.add(model.root);
     return { id, def, model, ammo: def.mag, reserve: def.reserve, cool: 0, reloading: 0, kick: 0, ads: 0, aiming: false, anim: 0 };
   });
@@ -138,12 +141,11 @@ function fire(w) {
 
 let flashT = 0;
 function muzzle(w) {
-  flashT = 0.07;
+  const f = w.model.flash; f.visible = true; f.rotation.z = Math.random() * 6; flashT = 0.06;
   if (G.flashlight) G.flashlight.userData.burst = 0.07;
 }
 
-// the weapon sprite: Doom-style arc bob while walking, kick on fire, dip while reloading, slide in on swap,
-// and frames: fire, then pump / bolt
+// view model: hip or aimed position, walk bob, sway behind the look, kick, reload dip, weapon swap
 const sway = new THREE.Vector2();
 function updateWeapon(dt) {
   const w = cur; if (!w) return;
@@ -151,26 +153,26 @@ function updateWeapon(dt) {
   if (w.reloading > 0) { w.reloading -= dt; if (w.reloading <= 0) { const n = Math.min(w.def.mag - w.ammo, w.reserve); w.ammo += n; if (w.reserve !== Infinity) w.reserve -= n; } }
   if (switchT > 0) switchT = Math.max(0, switchT - dt);
   w.ads = THREE.MathUtils.damp(w.ads, w.aiming ? 1 : 0, 14, dt);
-  w.kick = THREE.MathUtils.damp(w.kick, 0, 12, dt);
+  w.kick = THREE.MathUtils.damp(w.kick, 0, 10, dt);
   w.anim = Math.max(0, w.anim - dt * 1.6);
-  if (flashT > 0) flashT -= dt;
-  sway.x = THREE.MathUtils.damp(sway.x, THREE.MathUtils.clamp(-input.look.x * 0.4, -14, 14), 8, dt);
-  sway.y = THREE.MathUtils.damp(sway.y, THREE.MathUtils.clamp(input.look.y * 0.3, -10, 10), 8, dt);
-  const m = w.model, r = m.root, a = w.ads;
-  const bob = G.player.moving * (1 - a), t = G.time * 4.5;
+  if (flashT > 0) { flashT -= dt; if (flashT <= 0) w.model.flash.visible = false; }
+  viewFill.intensity = flashT > 0 ? 6 : 0;
+  sway.x = THREE.MathUtils.damp(sway.x, THREE.MathUtils.clamp(-input.look.x * 0.0015, -0.06, 0.06), 8, dt);
+  sway.y = THREE.MathUtils.damp(sway.y, THREE.MathUtils.clamp(input.look.y * 0.0015, -0.06, 0.06), 8, dt);
+  const r = w.model.root, hip = w.model.hip, ads = w.model.ads || hip, a = w.ads;
+  const bob = G.player.moving * (1 - a * 0.9), t = G.time * 9;
   const rl = w.reloading > 0 ? Math.sin(Math.min(1, 1 - w.reloading / w.def.reload) * Math.PI) : 0;
   const sw = switchT > 0 ? switchT / 0.4 : 0;
-  const x = LW * THREE.MathUtils.lerp(m.anchor, 0.5, a) + Math.sin(t) * 10 * bob + sway.x;
-  const y = m.h / 2 - 4 + Math.abs(Math.cos(t)) * -6 * bob - sway.y - w.kick * 10 - rl * 40 - sw * m.h + a * 20;
-  r.position.set(Math.round(x), Math.round(y), 0);
-  // frames
-  let f = 'idle';
-  if (flashT > 0) f = 'fire';
-  else if (w.id === 'shotgun' && w.anim > 0.25 && w.anim < 0.7) f = w.anim > 0.48 ? 'act1' : 'act2';
-  else if (w.id === 'sniper' && w.anim > 0.2 && w.anim < 0.75) f = w.anim > 0.5 ? 'act1' : 'act2';
-  m.setFrame(f);
-  // lit by the muzzle flash, otherwise a little dim like the room
-  m.mat.color.setScalar(flashT > 0 ? 1.5 : 1.05);
+  r.position.set(
+    THREE.MathUtils.lerp(hip.x, ads.x, a) + Math.cos(t / 2) * 0.012 * bob + sway.x,
+    THREE.MathUtils.lerp(hip.y, ads.y, a) - Math.abs(Math.sin(t / 2)) * 0.012 * bob + sway.y - rl * 0.12 - sw * 0.35,
+    THREE.MathUtils.lerp(hip.z, ads.z, a) + w.kick * (w.id === 'sniper' ? 0.12 : 0.08));
+  r.rotation.set(w.kick * 0.18 + rl * 0.5 + sw * 0.8, sway.x * 2, rl * 0.6 + sway.x * 1.5);
+  // pump, slide and bolt move after each shot
+  const ph = Math.sin(Math.min(1, (1 - w.anim) * 1.6) * Math.PI);
+  if (w.model.pump) w.model.pump.position.z = -0.36 + (w.anim > 0 && w.anim < 0.7 ? ph * 0.09 : 0);
+  if (w.model.slide) w.model.slide.position.z = -0.08 + (w.anim > 0.75 ? 0.04 : 0);
+  if (w.model.bolt) { const b = w.anim > 0 && w.anim < 0.75 ? ph : 0; w.model.bolt.rotation.z = b * 1.2; w.model.bolt.position.z = 0.06 + b * 0.07; }
   // through the scope the rifle disappears and the screen becomes the lens
   const scoped = w.id === 'sniper' && a > 0.92;
   G.scoped = scoped;
@@ -248,10 +250,10 @@ G.combo = text => { const el = $('combo'); el.textContent = text; el.classList.a
 function hitMarker() { const h = $('hitm'); h.classList.remove('on'); void h.offsetWidth; h.classList.add('on'); setTimeout(() => h.classList.remove('on'), 60); }
 G.damage = function (n, from) {
   const p = G.player; if (!p.alive) return;
-  p.hp = Math.max(0, p.hp - n); hurtV = Math.min(1, hurtV + n / 25); fx.pulse(0.9);
-  G.trauma = Math.min(1, G.trauma + n / 40);
+  p.hp = Math.max(0, p.hp - n); hurtV = Math.min(1, hurtV + n / p.maxHp * 4); fx.pulse(Math.min(0.9, 0.2 + n / p.maxHp * 8));
+  G.trauma = Math.min(1, G.trauma + n / p.maxHp * 2.5);
   sfxPlay.hurt(); Platform.haptic('heavy');
-  if (p.hp > 0 && p.hp < 35) say('Кровь... моя. Надо держаться.', { gap: 20 });
+  if (p.hp > 0 && p.hp < p.maxHp * 0.35) say('Кровь... моя. Надо держаться.', { gap: 20 });
   if (p.hp <= 0) die();
 };
 G.heal = n => { const p = G.player; if (p.hp >= p.maxHp) return false; p.hp = Math.min(p.maxHp, p.hp + n); return true; };
@@ -269,7 +271,7 @@ function updateHud(dt) {
   if (comboT > 0) { comboT -= dt; if (comboT <= 0) $('combo').classList.remove('on'); }
   hurtV = Math.max(0, hurtV - dt * 0.8);
   const rt = G.time | 0; $('rec').textContent = 'REC  ' + [rt / 3600 | 0, (rt / 60 | 0) % 60, rt % 60].map(v => String(v).padStart(2, '0')).join(':');
-  if (p.hp < 30 && p.alive) { G.hbT = (G.hbT || 0) - dt; if (G.hbT <= 0) { G.hbT = 0.9; sfxPlay.heartbeat(); } }
+  if (p.hp < p.maxHp * 0.3 && p.alive) { G.hbT = (G.hbT || 0) - dt; if (G.hbT <= 0) { G.hbT = 0.9; sfxPlay.heartbeat(); } }
 }
 
 // ---------------- game flow ----------------
@@ -286,12 +288,12 @@ function startMode(id) {
   modeId = id;
   const scene = new THREE.Scene(); G.scene = scene;
   scene.add(camera);
-  const fl = new THREE.SpotLight(0xe8f0ff, 30, 26, 0.46, 0.65, 1.3);
+  const fl = new THREE.SpotLight(0xe8f0ff, 16, 28, 0.48, 0.7, 1.0);
   fl.position.set(0.25, -0.15, 0); fl.target.position.set(0, 0, -1); camera.add(fl); camera.add(fl.target);
   G.flashlight = fl;
   const p = G.player;
   p.hp = p.maxHp = 100; p.alive = true; p.vel.set(0, 0, 0); p.yaw = 0; p.pitch = 0; p.roll = 0;
-  G.recoil.p = G.recoil.y = 0; G.trauma = 0; G.time = 0; G.interference = 0; G.darkness = 0; G.exposure = 1.15; hurtV = 0;
+  G.recoil.p = G.recoil.y = 0; G.trauma = 0; G.time = 0; G.interference = 0; G.darkness = 0; G.exposure = 1.5; hurtV = 0;
   initFx(scene);
   G.mode = id === 'purge' ? new Purge(G) : new Shaft(G);
   makeArsenal(G.mode.weapons);
@@ -379,12 +381,12 @@ function frame(now) {
     camera.fov = THREE.MathUtils.damp(camera.fov, G.fovTarget, 16, dt); camera.updateProjectionMatrix();
     if (G.flashlight) {
       const fl = G.flashlight; fl.userData.burst = Math.max(0, (fl.userData.burst || 0) - dt);
-      fl.intensity = 30 * (G.flashFlicker || 1) + (fl.userData.burst > 0 ? 70 : 0);
+      fl.intensity = 16 * (G.flashFlicker || 1) + (fl.userData.burst > 0 ? 30 : 0);
     }
     consume();
   }
   const p = G.player;
-  fx.update(dt, G.time, { hurt: Math.min(1, hurtV), low: p.alive ? THREE.MathUtils.clamp(1 - p.hp / 45, 0, 1) : 1,
+  fx.update(dt, G.time, { hurt: Math.min(1, hurtV), low: p.alive ? THREE.MathUtils.clamp(1 - p.hp / (p.maxHp * 0.45), 0, 1) : 1,
     near: G.interference || 0, dark: G.darkness || 0, exposure: G.exposure || 1.15 });
   fx.begin();
   renderer.render(G.scene, camera);
@@ -423,8 +425,6 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pause
   initInput($('ctl'));
   bindSettings(); saveSet();
   cloud = Platform.cloud('hollow');
-  // paint every sprite sheet up front so the first fight does not stutter
-  for (const k of ['hollow', 'crawler', 'spitter', 'flyer']) M.monsterSheet(k);
   try { const r = await cloud.get('rec'); if (r) for (const k in REC) REC[k] = Math.max(REC[k] || 0, r[k] || 0); } catch (e) {}
   $('loading').remove();
   toMenu();

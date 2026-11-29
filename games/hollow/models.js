@@ -1,13 +1,39 @@
-// Everything the player sees, built from code:
-// - pixel textures for walls, floors and bricks (drawn pixel by pixel, no smoothing);
-// - monsters as pixel-art sprites standing in the 3D world, always turned to face the camera (like Doom);
-// - weapons as pixel-art sprites at the bottom of the screen;
-// - a few small props.
+// Everything the player sees, built from code, in the "pixel 3D" style of Wreck Arena:
+// real 3D models made of a few flat-shaded polygons, pixel textures without smoothing,
+// and the whole frame drawn at a low resolution, so the models come out as chunky pixels.
+// - monsters assembled from simple shapes on a skeleton of pivots (animated by rotating the pivots);
+// - first-person weapons with gloved hands;
+// - a few props.
 import * as THREE from './three.min.js';
-import { RAMPS, sheet, deathFrames, paintHollow, paintCrawler, paintSpitter, paintFlyer, paintShotgun, paintPistol, paintSniper } from './pixel.js';
 
-const rnd = (a, b) => a + Math.random() * (b - a);
 const hsh = (x, y, s = 0) => { const h = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return h - Math.floor(h); };
+const rnd = (a, b) => a + Math.random() * (b - a);
+
+function hash(x, y, z) { let h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return h - Math.floor(h); }
+// value noise in 3D: smooth random field used to make skin bumpy
+export function noise3(x, y, z) {
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+  const xf = x - xi, yf = y - yi, zf = z - zi;
+  const s = t => t * t * (3 - 2 * t), u = s(xf), v = s(yf), w = s(zf);
+  const L = (a, b, t) => a + (b - a) * t;
+  const c = (i, j, k) => hash(xi + i, yi + j, zi + k);
+  return L(L(L(c(0, 0, 0), c(1, 0, 0), u), L(c(0, 1, 0), c(1, 1, 0), u), v),
+           L(L(c(0, 0, 1), c(1, 0, 1), u), L(c(0, 1, 1), c(1, 1, 1), u), v), w);
+}
+
+// push every vertex along its normal by a noise amount: turns smooth spheres into lumpy flesh
+function lumpy(geo, amt = 0.04, freq = 4, seed = 0) {
+  geo = geo.toNonIndexed ? geo : geo;
+  const p = geo.attributes.position, n = geo.attributes.normal, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const k = (noise3(v.x * freq + seed, v.y * freq, v.z * freq) - 0.5) * 2 * amt;
+    p.setXYZ(i, v.x + n.getX(i) * k, v.y + n.getY(i) * k, v.z + n.getZ(i) * k);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
 
 function pixTex(w, h, draw, repeat = true) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -75,6 +101,15 @@ export function makeTextures() {
   TEX.glow = pixTex(16, 16, (g) => {
     for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const d = Math.hypot(x - 7.5, y - 7.5) / 8; if (d < 1) px(g, x, y, `rgba(255,255,255,${(1 - d) * (1 - d)})`); }
   }, false);
+  // dead grey skin with purple veins and bruises, and a dark wet hide for the flyer
+  TEX.flesh = pixTex(32, 32, (g) => {
+    for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) { const r = hsh(x, y, 11), k = 150 + (r < 0.18 ? -28 : r > 0.92 ? 18 : 0) + (hsh(x >> 2, y >> 2, 5) < 0.25 ? -18 : 0); px(g, x, y, `rgb(${k},${k - 4},${k - 6})`); }
+    for (let i = 0; i < 6; i++) { let x = hsh(i, 2) * 32, y = hsh(2, i) * 32; for (let k = 0; k < 9; k++) { px(g, x & 31, y & 31, '#6a4a7a'); x += hsh(i, k) * 3 - 1.5; y += hsh(k, i) * 3 - 1; } }
+    for (let i = 0; i < 4; i++) px(g, hsh(i, 9) * 30 | 0, hsh(9, i) * 30 | 0, '#7a5a86', 2, 2);
+  });
+  TEX.dark = pixTex(32, 32, (g) => {
+    for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) { const r = hsh(x, y, 13), k = 48 + (r < 0.2 ? -16 : r > 0.9 ? 14 : 0); px(g, x, y, `rgb(${k - 4},${k - 10},${k + 6})`); }
+  });
   return TEX;
 }
 
@@ -89,114 +124,407 @@ export function makeEnv(renderer) {
   return rt.texture;
 }
 
-// ---------------- materials ----------------
 export const MAT = {};
 export function makeMaterials() {
-  MAT.blood = new THREE.MeshBasicMaterial({ color: 0x8a34e8 });
+  MAT.flesh = new THREE.MeshStandardMaterial({ map: TEX.flesh, roughness: 0.55, metalness: 0, color: 0x8e9094 });
+  MAT.fleshDark = new THREE.MeshStandardMaterial({ map: TEX.flesh, color: 0x8a7f8c, roughness: 0.45 });
+  MAT.hide = new THREE.MeshStandardMaterial({ map: TEX.dark, roughness: 0.4, metalness: 0.05 });
+  MAT.membrane = new THREE.MeshStandardMaterial({ color: 0x7a5068, roughness: 0.45, side: THREE.DoubleSide, transparent: true, opacity: 0.88, emissive: 0x3a0c2c });
+  MAT.bone = new THREE.MeshStandardMaterial({ color: 0xd8cfb5, roughness: 0.45 });
+  MAT.teeth = new THREE.MeshStandardMaterial({ color: 0xe8dfc6, roughness: 0.3 });
+  MAT.gum = new THREE.MeshStandardMaterial({ color: 0x3a0f22, roughness: 0.3, emissive: 0x12020a });
+  MAT.mouthGlow = new THREE.MeshBasicMaterial({ color: 0xb35cff });
+  MAT.eyeYellow = new THREE.MeshBasicMaterial({ color: 0xffe9a8 });
+  MAT.eyeWhite = new THREE.MeshStandardMaterial({ color: 0xe9e4d6, roughness: 0.15 });
+  MAT.iris = new THREE.MeshBasicMaterial({ color: 0xc07bff });
+  MAT.pupil = new THREE.MeshBasicMaterial({ color: 0x050008 });
+  MAT.blood = new THREE.MeshStandardMaterial({ color: 0x8a2cff, emissive: 0x2a0657, roughness: 0.15, metalness: 0.1 });
   MAT.bloodDecal = new THREE.MeshStandardMaterial({ color: 0x5a16a8, emissive: 0x16032e, roughness: 0.2, alphaMap: TEX.splat, alphaTest: 0.5,
     depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
-  MAT.metal = new THREE.MeshStandardMaterial({ color: 0x4a4c52, roughness: 0.4, metalness: 0.7 });
-  MAT.wood = new THREE.MeshStandardMaterial({ map: TEX.wood, roughness: 0.8 });
-  MAT.mouthGlow = new THREE.MeshBasicMaterial({ color: 0xb35cff });
+  MAT.metal = new THREE.MeshStandardMaterial({ color: 0x4a4c52, roughness: 0.32, metalness: 0.8 });
+  MAT.metalWorn = new THREE.MeshStandardMaterial({ color: 0x55565a, roughness: 0.3, metalness: 0.9 });
+  MAT.blackPoly = new THREE.MeshStandardMaterial({ color: 0x24262a, roughness: 0.6, metalness: 0.15 });
+  MAT.wood = new THREE.MeshStandardMaterial({ map: TEX.wood, roughness: 0.6, color: 0xb08060 });
+  MAT.glove = new THREE.MeshStandardMaterial({ color: 0x1d1b19, roughness: 0.85 });
+  MAT.sleeve = new THREE.MeshStandardMaterial({ color: 0x23261f, roughness: 0.95 });
+  MAT.lens = new THREE.MeshStandardMaterial({ color: 0x1a3550, roughness: 0.05, metalness: 0.9, emissive: 0x061525 });
+  // flat shading: every polygon gets one color, the faceted look of Wreck Arena's boxes
+  for (const k in MAT) if (MAT[k].isMeshStandardMaterial && k !== 'bloodDecal') MAT[k].flatShading = true;
   return MAT;
 }
 
-// ================= MONSTERS as sprites =================
-// For each kind: 4 walk frames, 2 attack frames, 4 death frames, painted once and shared.
-const SHEETS = {};
-const LAYOUT = { walk: [0, 1, 2, 3], attack: [4, 5], death: [6, 7, 8, 9] };
-const PAINT = { hollow: paintHollow, crawler: paintCrawler, spitter: paintSpitter, flyer: paintFlyer };
-function nearestTex(cv) { const t = new THREE.CanvasTexture(cv); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; return t; }
-export function monsterSheet(kind) {
-  if (SHEETS[kind]) return SHEETS[kind];
-  const paint = PAINT[kind];
-  const walk = [0, 1, 2, 3].map(p => paint(p, 0)), atk = [paint(0, 1), paint(2, 1)];
-  const fw = walk[0].w, fh = walk[0].h;
-  const base = sheet(fw, fh, [walk[0]]);         // frame 0 alone, the death frames are made from it
-  const sh = sheet(fw, fh, [...walk, ...atk, ...deathFrames(base.canvas, fw, fh, kind.length)]);
-  sh.map = nearestTex(sh.canvas); sh.emap = nearestTex(sh.emissive);
-  return (SHEETS[kind] = sh);
-}
 
-let CAM = null;
-export function setCamera(c) { CAM = c; }
-const _wp = new THREE.Vector3(), _cp = new THREE.Vector3();
-
-// meters per pixel for each kind (sets the real size of the sprite)
-const SCALE = { hollow: 2.55 / 82, crawler: 1.05 / 34, spitter: 1.5 / 50, flyer: 1.75 / 64 };
-
-function makeSpriteMonster(kind, { height, hitR, headY, flying = false }) {
-  const sh = monsterSheet(kind);
-  const s = SCALE[kind], w = sh.fw * s, h = sh.fh * s;
-  const map = sh.map.clone(), emap = sh.emap.clone();
-  for (const t of [map, emap]) { t.repeat.set(1 / sh.n, 1); t.needsUpdate = true; }
-  const mat = new THREE.MeshStandardMaterial({ map, emissiveMap: emap, emissive: 0xffffff, emissiveIntensity: 1.3,
-    alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1, metalness: 0 });
-  const geo = new THREE.PlaneGeometry(w, h); geo.translate(0, flying ? 0 : h / 2, 0);
-  const plane = new THREE.Mesh(geo, mat);
-  const root = new THREE.Group(); root.add(plane);
-  if (!flying) shadowBlob(root, w * 0.35);
-  let frame = -1;
-  const setFrame = i => { if (i === frame) return; frame = i; map.offset.x = emap.offset.x = i / sh.n; };
-  setFrame(0);
-  // turn the picture to the camera: upright monsters turn only around the vertical axis
-  const face = () => {
-    if (!CAM) return;
-    root.updateWorldMatrix(true, false); plane.getWorldPosition(_wp); CAM.getWorldPosition(_cp);
-    if (flying) { plane.lookAt(_cp); return; }
-    plane.rotation.set(0, Math.atan2(_cp.x - _wp.x, _cp.z - _wp.z) - root.rotation.y, 0);
-  };
-  return {
-    root, kind, height, hitR, headY, headZ: 0, plane, mat,
-    // t: time, speed 0..1, attack 0..1, hurt: flash while hit
-    anim(t, speed, attack, hurt) {
-      face();
-      if (attack > 0.25) setFrame(LAYOUT.attack[attack > 0.6 ? 1 : 0]);
-      else if (flying) setFrame(LAYOUT.walk[Math.floor(t * (8 + speed * 6)) % 4]);
-      else setFrame(speed > 0.05 ? LAYOUT.walk[Math.floor(t * (3 + speed * 6)) % 4] : 0);
-      mat.color.setScalar(hurt ? 1.6 : 0.5);
-    },
-    die(t) { face(); mat.color.setScalar(0.5); setFrame(LAYOUT.death[Math.min(3, Math.floor(t * 7))]); },
-  };
-}
-
-export const makeHollow = () => makeSpriteMonster('hollow', { height: 2.5, hitR: 0.45, headY: 2.25 });
-export const makeCrawler = () => makeSpriteMonster('crawler', { height: 0.9, hitR: 0.55, headY: 0.55 });
-export const makeSpitter = () => makeSpriteMonster('spitter', { height: 1.4, hitR: 0.65, headY: 0.8 });
-export const makeFlyer = () => makeSpriteMonster('flyer', { height: 0.8, hitR: 0.55, headY: 0, flying: true });
-
-// ================= WEAPONS as sprites =================
-// Each weapon is a strip of frames shown on a flat card in the weapon layer (orthographic, in screen pixels).
-const WSHEETS = {};
-export function weaponSheet(id) {
-  if (WSHEETS[id]) return WSHEETS[id];
-  const paint = { shotgun: paintShotgun, pistol: paintPistol, sniper: paintSniper }[id];
-  const nf = id === 'pistol' ? 2 : 4;
-  const frames = Array.from({ length: nf }, (_, f) => paint(f));
-  const sh = sheet(frames[0].w, frames[0].h, frames);
-  sh.map = nearestTex(sh.canvas);
-  return (WSHEETS[id] = sh);
-}
-export function makeWeaponSprite(id) {
-  const sh = weaponSheet(id);
-  const map = sh.map.clone(); map.repeat.set(1 / sh.n, 1); map.needsUpdate = true;
-  const mat = new THREE.MeshBasicMaterial({ map, alphaTest: 0.5 });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(sh.fw, sh.fh), mat);
-  const names = id === 'pistol' ? { idle: 0, fire: 1 } : id === 'shotgun' ? { idle: 0, fire: 1, act1: 3, act2: 2 } : { idle: 0, fire: 1, act1: 2, act2: 3 };
-  return {
-    root: mesh, w: sh.fw, h: sh.fh, mat,
-    setFrame(name) { map.offset.x = (names[name] ?? 0) / sh.n; },
-    // where the card sits on screen: fraction of the screen width for its center
-    anchor: id === 'shotgun' ? 0.5 : id === 'pistol' ? 0.58 : 0.62,
-  };
-}
-
-// ================= props =================
 function mesh(geo, mat, x = 0, y = 0, z = 0) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); return m; }
+function pivot(parent, x = 0, y = 0, z = 0) { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; }
+// a limb segment hanging down from a pivot (local -Y), length len
+function segment(parent, len, r0, r1, mat) {
+  const m = mesh(new THREE.CylinderGeometry(r0, r1, len, 9, 1), mat, 0, -len / 2, 0); parent.add(m);
+  const j = mesh(new THREE.SphereGeometry(Math.max(r0, r1) * 1.05, 9, 7), mat); parent.add(j);   // joint knob
+  return pivot(parent, 0, -len, 0);
+}
+function teethRing(parent, r, n, len, mat, y = 0, tilt = 1) {
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2, t = mesh(new THREE.ConeGeometry(0.012 + Math.random() * 0.01, len * rnd(0.6, 1.2), 5), mat);
+    t.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
+    t.rotation.set(Math.sin(a) * 0.9 * tilt, 0, -Math.cos(a) * 0.9 * tilt);
+    parent.add(t);
+  }
+}
+function claw(parent, n, len, spread, mat) {
+  for (let i = 0; i < n; i++) {
+    const c = mesh(new THREE.ConeGeometry(0.018, len, 6), mat);
+    c.position.set((i - (n - 1) / 2) * spread, -len / 2, 0.02);
+    c.rotation.x = Math.PI + 0.25; c.rotation.z = (i - (n - 1) / 2) * 0.15;
+    parent.add(c);
+  }
+}
 function shadowBlob(parent, r) {
-  const m = new THREE.Mesh(new THREE.CircleGeometry(r, 12), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.5, alphaMap: TEX.glow, depthWrite: false }));
+  const m = new THREE.Mesh(new THREE.CircleGeometry(r, 20), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.45, alphaMap: TEX.glow, depthWrite: false }));
   m.rotation.x = -Math.PI / 2; m.position.y = 0.02; parent.add(m); return m;
 }
+
+// ================= MONSTERS =================
+// Each returns { root, kind, height, hitR, headY, anim(t, speed, attack) }.
+
+// Crawler: a low, long body on four bent, human-like limbs, a split jaw full of teeth.
+function rawCrawler() {
+  const root = new THREE.Group(), body = pivot(root, 0, 0.62, 0);
+  const torso = mesh(lumpy(new THREE.CapsuleGeometry(0.26, 0.75, 3, 8), 0.05, 5, 1), MAT.flesh); torso.rotation.x = Math.PI / 2; body.add(torso);
+  // ridge of vertebrae poking through the back
+  for (let i = 0; i < 8; i++) { const v = mesh(new THREE.ConeGeometry(0.04, 0.1, 6), MAT.bone, 0, 0.26, -0.45 + i * 0.13); v.rotation.x = -0.4; body.add(v); }
+  // ribs along the sides
+  for (let i = 0; i < 5; i++) for (const s of [-1, 1]) {
+    const r = mesh(new THREE.TorusGeometry(0.24, 0.012, 4, 10, Math.PI * 0.5), MAT.bone, 0, 0, -0.1 + i * 0.1);
+    r.rotation.y = Math.PI / 2; r.rotation.z = s > 0 ? -0.3 : Math.PI + 0.3; body.add(r);
+  }
+  const head = pivot(body, 0, 0.05, 0.68);
+  head.add(mesh(lumpy(new THREE.SphereGeometry(0.22, 9, 7), 0.03, 6, 2), MAT.flesh));
+  head.children[0].scale.set(1, 0.85, 1.25);
+  const jaw = pivot(head, 0, -0.04, 0.0);
+  const jm = mesh(new THREE.SphereGeometry(0.19, 9, 7, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), MAT.flesh, 0, 0, 0.08); jm.scale.set(1, 0.7, 1.4); jaw.add(jm);
+  jaw.add(mesh(new THREE.SphereGeometry(0.15, 9, 7, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), MAT.gum, 0, 0.005, 0.1));
+  teethRing(jaw, 0.15, 14, 0.07, MAT.teeth, 0.02, -0.4);
+  teethRing(head, 0.16, 14, 0.07, MAT.teeth, -0.07, 0.4);
+  const mouth = mesh(new THREE.SphereGeometry(0.13, 9, 7), MAT.gum, 0, -0.06, 0.15); mouth.scale.set(1, 0.5, 1.2); head.add(mouth);
+  // a cluster of small yellow eyes
+  for (const [x, y, z, r] of [[-0.1, 0.08, 0.2, 0.03], [0.1, 0.08, 0.2, 0.03], [-0.05, 0.14, 0.17, 0.02], [0.05, 0.14, 0.17, 0.02], [0, 0.11, 0.22, 0.018]])
+    head.add(mesh(new THREE.SphereGeometry(r, 8, 6), MAT.eyeYellow, x, y, z));
+  const legs = [];
+  for (const [x, z, fwd] of [[-0.26, 0.32, 1], [0.26, 0.32, 1], [-0.26, -0.32, -1], [0.26, -0.32, -1]]) {
+    const hip = pivot(body, x, 0, z); hip.rotation.z = Math.sign(x) * 1.9;   // upper limb goes out and up
+    const knee = segment(hip, 0.42, 0.06, 0.045, MAT.flesh);
+    knee.rotation.z = -Math.sign(x) * 2.2;
+    const foot = segment(knee, 0.55, 0.045, 0.03, MAT.flesh);
+    claw(foot, 3, 0.09, 0.03, MAT.bone);
+    legs.push({ hip, knee, side: Math.sign(x), fwd });
+  }
+  shadowBlob(root, 0.7);
+  return {
+    root, kind: 'crawler', height: 0.9, hitR: 0.5, headY: 0.66, headZ: 0.7,
+    anim(t, speed, attack) {
+      const f = t * (6 + speed * 3);
+      legs.forEach((l, i) => {
+        const ph = f + (i === 0 || i === 3 ? 0 : Math.PI);
+        l.hip.rotation.x = Math.sin(ph) * 0.5 * Math.min(1, speed + 0.1);
+        l.hip.rotation.z = l.side * (1.9 + Math.max(0, Math.cos(ph)) * 0.25 * speed);
+      });
+      body.position.y = 0.62 + Math.abs(Math.sin(f)) * 0.04 * speed;
+      body.rotation.z = Math.sin(f) * 0.05 * speed;
+      jaw.rotation.x = 0.15 + attack * 0.9 + Math.sin(t * 9) * 0.05;
+      head.rotation.y = Math.sin(t * 2.3) * 0.15;
+      head.rotation.x = -attack * 0.4;
+    },
+  };
+}
+
+// Hollow: a starved giant, two and a half meters tall, arms down to the knees, a faceless head
+// split by a vertical glowing mouth.
+function rawHollow() {
+  const root = new THREE.Group(), hips = pivot(root, 0, 1.22, 0);
+  hips.add(mesh(lumpy(new THREE.SphereGeometry(0.17, 9, 7), 0.02, 6), MAT.flesh)).scale.set(1.2, 0.8, 0.9);
+  const spine = pivot(hips, 0, 0.05, 0);
+  const chest = mesh(lumpy(new THREE.CapsuleGeometry(0.17, 0.5, 3, 8), 0.03, 5, 3), MAT.flesh, 0, 0.35, 0); chest.scale.set(1.15, 1, 0.75); spine.add(chest);
+  for (let i = 0; i < 6; i++) {                                   // ribs pressing out of the skin
+    const r = mesh(new THREE.TorusGeometry(0.17 - i * 0.008, 0.013, 4, 10, Math.PI * 1.1), MAT.fleshDark, 0, 0.55 - i * 0.065, 0.005);
+    r.rotation.set(Math.PI / 2 + 0.25, 0, Math.PI * 1.45); r.scale.set(1.1, 0.8, 1); spine.add(r);
+  }
+  const neck = pivot(spine, 0, 0.72, 0.02);
+  neck.add(mesh(new THREE.CylinderGeometry(0.045, 0.07, 0.28, 7), MAT.flesh, 0, 0.12, 0));
+  const head = pivot(neck, 0, 0.3, 0.04);
+  const skull = mesh(lumpy(new THREE.SphereGeometry(0.16, 9, 7), 0.02, 5, 4), MAT.flesh, 0, 0.1, 0); skull.scale.set(0.85, 1.55, 0.95); head.add(skull);
+  // vertical mouth: a dark slit with a purple glow inside and a row of teeth on each lip
+  const slit = mesh(new THREE.CapsuleGeometry(0.03, 0.2, 3, 8), MAT.mouthGlow, 0, 0.06, 0.14); slit.scale.set(1, 1, 0.5); head.add(slit);
+  for (const s of [-1, 1]) for (let i = 0; i < 7; i++) {
+    const tt = mesh(new THREE.ConeGeometry(0.01, 0.045, 4), MAT.teeth, s * 0.03, -0.04 + i * 0.033, 0.15);
+    tt.rotation.z = s * Math.PI / 2; head.add(tt);
+  }
+  const arms = [], legs = [];
+  for (const s of [-1, 1]) {
+    const sh = pivot(spine, s * 0.24, 0.66, 0.02);
+    sh.add(mesh(lumpy(new THREE.SphereGeometry(0.08, 9, 7), 0.02, 8), MAT.flesh));
+    const el = segment(sh, 0.74, 0.048, 0.036, MAT.flesh);
+    const wr = segment(el, 0.72, 0.036, 0.026, MAT.flesh);
+    const hand = mesh(new THREE.BoxGeometry(0.07, 0.12, 0.04), MAT.flesh, 0, -0.06, 0); wr.add(hand);
+    const fingers = pivot(wr, 0, -0.1, 0);
+    for (let i = 0; i < 4; i++) {
+      const f = pivot(fingers, (i - 1.5) * 0.02, 0, 0); f.rotation.z = (i - 1.5) * 0.12;
+      const tip = segment(f, 0.16, 0.009, 0.007, MAT.flesh); tip.rotation.x = -0.3;
+      const c = mesh(new THREE.ConeGeometry(0.009, 0.07, 5), MAT.bone, 0, -0.035, 0); c.rotation.x = Math.PI; tip.add(c);
+    }
+    sh.rotation.z = s * 0.12;
+    arms.push({ sh, el, s });
+    const hip = pivot(hips, s * 0.12, -0.05, 0);
+    const kn = segment(hip, 0.6, 0.065, 0.045, MAT.flesh);
+    const an = segment(kn, 0.58, 0.045, 0.03, MAT.flesh);
+    const foot = mesh(new THREE.BoxGeometry(0.08, 0.04, 0.22), MAT.flesh, 0, 0, 0.06); an.add(foot);
+    legs.push({ hip, kn, s });
+  }
+  shadowBlob(root, 0.6);
+  return {
+    root, kind: 'hollow', height: 2.5, hitR: 0.42, headY: 2.38, headZ: 0.05,
+    anim(t, speed, attack) {
+      const f = t * (3.2 + speed * 1.5);
+      legs.forEach((l, i) => {
+        const ph = f + i * Math.PI;
+        l.hip.rotation.x = Math.sin(ph) * 0.45 * speed;
+        l.kn.rotation.x = Math.max(0, Math.cos(ph)) * 0.7 * speed + 0.05;
+      });
+      arms.forEach((a, i) => {
+        const ph = f + i * Math.PI + Math.PI;
+        a.sh.rotation.x = -0.45 + Math.sin(ph) * 0.3 * speed - attack * 1.9;
+        a.el.rotation.x = -0.15 - attack * 0.6;
+      });
+      hips.position.y = 1.22 + Math.abs(Math.cos(f)) * 0.05 * speed;
+      spine.rotation.x = 0.5 + Math.sin(t * 1.3) * 0.04 - attack * 0.25;     // hunched forward
+      spine.rotation.z = Math.sin(t * 0.7) * 0.06;
+      neck.rotation.x = 0.35;
+      head.rotation.z = 0.35 + Math.sin(t * 0.9) * 0.25;                    // head hangs to one side and lolls
+      head.rotation.x = -0.75;
+      slit.scale.y = 1 + attack * 0.6 + Math.sin(t * 7) * 0.08;
+    },
+  };
+}
+
+// Spitter: a swollen sac of flesh on stubby legs with a tube-mouth that spits glowing purple bile.
+function rawSpitter() {
+  const root = new THREE.Group(), body = pivot(root, 0, 0.75, 0);
+  const sac = mesh(lumpy(new THREE.SphereGeometry(0.55, 9, 7), 0.09, 2.6, 7), MAT.flesh); sac.scale.set(1, 0.9, 1.05); body.add(sac);
+  // glowing pustules
+  for (let i = 0; i < 14; i++) {
+    const a = Math.random() * 6.28, b = rnd(-0.6, 1);
+    const p = mesh(new THREE.SphereGeometry(rnd(0.04, 0.08), 8, 6), MAT.blood, Math.cos(a) * Math.cos(b) * 0.52, Math.sin(b) * 0.47, Math.sin(a) * Math.cos(b) * 0.54);
+    body.add(p);
+  }
+  const mouth = pivot(body, 0, 0.05, 0.5);
+  const tube = mesh(new THREE.CylinderGeometry(0.13, 0.18, 0.3, 7, 1, true), MAT.fleshDark); tube.rotation.x = Math.PI / 2; tube.position.z = 0.1; mouth.add(tube);
+  const lip = mesh(new THREE.TorusGeometry(0.13, 0.04, 4, 10), MAT.gum, 0, 0, 0.26); mouth.add(lip);
+  mouth.add(mesh(new THREE.CircleGeometry(0.12, 16), MAT.mouthGlow, 0, 0, 0.2));
+  teethRing(mouth, 0.12, 12, 0.06, MAT.teeth, 0, 0); mouth.children.slice(-12).forEach(t => { t.position.z = 0.25; t.rotation.set(Math.PI / 2, 0, 0); t.position.y = t.position.y; });
+  // several mismatched eyes
+  for (const [x, y, r] of [[-0.22, 0.28, 0.07], [0.2, 0.3, 0.055], [0.05, 0.4, 0.045], [-0.32, 0.12, 0.04], [0.33, 0.15, 0.05]]) {
+    const z = Math.sqrt(Math.max(0, 0.3 - x * x - y * y)) + 0.02;
+    const e = pivot(body, x, y, z);
+    e.add(mesh(new THREE.SphereGeometry(r, 9, 7), MAT.eyeWhite));
+    e.add(mesh(new THREE.SphereGeometry(r * 0.5, 8, 6), MAT.iris, 0, 0, r * 0.6));
+    e.add(mesh(new THREE.SphereGeometry(r * 0.22, 6, 4), MAT.pupil, 0, 0, r * 0.95));
+  }
+  const legs = [];
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    const hip = pivot(body, Math.cos(a) * 0.38, -0.3, Math.sin(a) * 0.38);
+    hip.rotation.set(Math.sin(a) * 0.4, 0, -Math.cos(a) * 0.4);
+    const k = segment(hip, 0.25, 0.08, 0.06, MAT.flesh);
+    const f = segment(k, 0.22, 0.06, 0.05, MAT.flesh);
+    claw(f, 3, 0.07, 0.04, MAT.bone);
+    legs.push(hip);
+  }
+  shadowBlob(root, 0.75);
+  return {
+    root, kind: 'spitter', height: 1.4, hitR: 0.62, headY: 0.8, headZ: 0.5, mouth,
+    anim(t, speed, attack) {
+      const s = 1 + Math.sin(t * 2.2) * 0.04 + attack * 0.12;
+      sac.scale.set(s, 0.9 * (2 - s), 1.05 * s);
+      body.position.y = 0.75 + Math.abs(Math.sin(t * 5)) * 0.12 * speed;
+      mouth.scale.setScalar(1 + attack * 0.35);
+      legs.forEach((l, i) => { l.rotation.x = Math.sin(t * 10 + i) * 0.3 * speed; });
+    },
+  };
+}
+
+// Flyer: a heavy head with one huge eye, a jaw hanging under it, leathery wings and dangling tentacles.
+function rawFlyer(scale = 1) {
+  const root = new THREE.Group(), body = pivot(root, 0, 0, 0);
+  const head = mesh(lumpy(new THREE.SphereGeometry(0.36, 9, 7), 0.04, 4, 9), MAT.hide); head.scale.set(1, 0.9, 1.05); body.add(head);
+  // the eye
+  const eye = pivot(body, 0, 0.04, 0.27);
+  eye.add(mesh(new THREE.SphereGeometry(0.17, 9, 7), MAT.eyeWhite));
+  eye.add(mesh(new THREE.SphereGeometry(0.095, 9, 7), MAT.iris, 0, 0, 0.1));
+  eye.add(mesh(new THREE.SphereGeometry(0.045, 9, 7), MAT.pupil, 0, 0, 0.165));
+  const lidT = mesh(new THREE.SphereGeometry(0.185, 9, 7, 0, Math.PI * 2, 0, Math.PI * 0.32), MAT.hide); lidT.rotation.x = 0.5; eye.add(lidT);
+  // veins around the eye
+  for (let i = 0; i < 6; i++) { const v = mesh(new THREE.TorusGeometry(0.2 + i * 0.006, 0.006, 4, 10, 0.8), MAT.blood, 0, 0, 0); v.rotation.z = i; eye.add(v); }
+  // hanging jaw
+  const jaw = pivot(body, 0, -0.18, 0.12);
+  const jm = mesh(new THREE.SphereGeometry(0.24, 9, 7, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), MAT.hide); jm.scale.set(0.95, 0.8, 1.1); jaw.add(jm);
+  jaw.add(mesh(new THREE.SphereGeometry(0.2, 9, 7, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), MAT.gum, 0, 0.01, 0));
+  teethRing(jaw, 0.2, 16, 0.09, MAT.teeth, 0.02, -0.5);
+  // wings: a fan of finger bones with a membrane stretched between them
+  const wings = [];
+  for (const s of [-1, 1]) {
+    const w = pivot(body, s * 0.3, 0.1, -0.05);
+    const shape = new THREE.Shape();
+    shape.moveTo(0, 0); shape.lineTo(0.55, 0.42); shape.quadraticCurveTo(0.75, 0.15, 1.05, 0.12);
+    shape.quadraticCurveTo(0.85, -0.05, 0.95, -0.25); shape.quadraticCurveTo(0.6, -0.15, 0.55, -0.4);
+    shape.quadraticCurveTo(0.35, -0.18, 0, -0.12);
+    const mem = mesh(new THREE.ShapeGeometry(shape, 10), MAT.membrane); mem.rotation.x = -Math.PI / 2; mem.scale.x = s; w.add(mem);
+    // shape point (x, y) lies at (s*x, 0, -y) after the membrane's rotation; bones run from the root to those points
+    for (const [x, y] of [[0.55, 0.42], [1.05, 0.12], [0.95, -0.25], [0.55, -0.4]]) {
+      const dir = new THREE.Vector3(s * x, 0.005, -y), len = dir.length();
+      const b = mesh(new THREE.CylinderGeometry(0.008, 0.02, len, 5), MAT.bone);
+      b.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+      b.position.copy(dir).multiplyScalar(0.5); w.add(b);
+      const tip = mesh(new THREE.ConeGeometry(0.014, 0.08, 5), MAT.bone);
+      tip.quaternion.copy(b.quaternion); tip.position.copy(dir).multiplyScalar(1.04); w.add(tip);
+    }
+    wings.push({ w, s });
+  }
+  // tentacles: chains of tapering segments, swung with a travelling wave
+  const tents = [];
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    let p = pivot(body, Math.cos(a) * 0.15, -0.25, Math.sin(a) * 0.12 - 0.08);
+    const chain = [];
+    for (let j = 0; j < 7; j++) { chain.push(p); p = segment(p, 0.11, 0.035 * (1 - j / 8), 0.035 * (1 - (j + 1) / 8), j % 2 ? MAT.hide : MAT.fleshDark); }
+    tents.push({ chain, ph: Math.random() * 6 });
+  }
+  const light = new THREE.PointLight(0xb070ff, 0.6, 3.5, 2); light.position.set(0, 0.05, 0.5); body.add(light);
+  root.scale.setScalar(scale);
+  return {
+    root, kind: 'flyer', height: 0.8 * scale, hitR: 0.5 * scale, headY: 0, headZ: 0.27, eye,
+    anim(t, speed, attack) {
+      const f = t * (9 + speed * 4);
+      wings.forEach(({ w, s }) => { w.rotation.z = s * Math.sin(f) * 0.7; w.rotation.y = -s * 0.2; });
+      body.position.y = Math.sin(f + 1) * 0.06;
+      jaw.rotation.x = 0.2 + attack * 0.9 + Math.sin(t * 3) * 0.1;
+      tents.forEach(tn => tn.chain.forEach((p, j) => {
+        p.rotation.x = Math.sin(t * 3 + tn.ph - j * 0.6) * 0.25;
+        p.rotation.z = Math.cos(t * 2.4 + tn.ph - j * 0.5) * 0.2;
+      }));
+    },
+  };
+}
+
+// ================= WEAPONS (first-person view models) =================
+// Built facing -Z, the way the camera looks. Hands and sleeves are part of the model.
+
+function hands(g, gripPos, forePos) {
+  // a gloved hand with the forearm running back and down toward the camera
+  const mk = p => {
+    const h = pivot(g, ...p);
+    h.add(mesh(new THREE.BoxGeometry(0.07, 0.08, 0.1), MAT.glove));
+    for (let i = 0; i < 4; i++) { const f = mesh(new THREE.CapsuleGeometry(0.012, 0.04, 3, 6), MAT.glove, -0.042, 0.028 - i * 0.02, -0.01); f.rotation.z = Math.PI / 2; h.add(f); }
+    const axis = new THREE.Vector3(0.12, -0.42, 0.9).normalize(), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis);
+    const cuff = mesh(new THREE.CylinderGeometry(0.043, 0.043, 0.06, 7), MAT.glove); cuff.quaternion.copy(q); cuff.position.copy(axis).multiplyScalar(0.07); h.add(cuff);
+    const sleeve = mesh(new THREE.CylinderGeometry(0.05, 0.065, 0.42, 7), MAT.sleeve); sleeve.quaternion.copy(q); sleeve.position.copy(axis).multiplyScalar(0.3); h.add(sleeve);
+    return h;
+  };
+  mk(gripPos); mk(forePos);
+}
+
+export function makeShotgun() {
+  const g = new THREE.Group();
+  const recv = mesh(new THREE.BoxGeometry(0.06, 0.08, 0.3), MAT.metal, 0, 0, 0); g.add(recv);
+  g.add(mesh(new THREE.BoxGeometry(0.062, 0.02, 0.18), MAT.metalWorn, 0, -0.03, -0.02));       // ejection port edge
+  const barrel = mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.62, 7), MAT.metal, 0, 0.02, -0.46); barrel.rotation.x = Math.PI / 2; g.add(barrel);
+  const tube = mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.52, 7), MAT.metal, 0, -0.022, -0.41); tube.rotation.x = Math.PI / 2; g.add(tube);
+  g.add(mesh(new THREE.BoxGeometry(0.008, 0.012, 0.6), MAT.metalWorn, 0, 0.042, -0.45));        // rib
+  g.add(mesh(new THREE.SphereGeometry(0.008, 6, 4), MAT.metalWorn, 0, 0.05, -0.76));             // bead sight
+  const pump = pivot(g, 0, -0.022, -0.36);
+  const pm = mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.18, 7), MAT.wood); pm.rotation.x = Math.PI / 2; pump.add(pm);
+  for (let i = 0; i < 6; i++) { const r = mesh(new THREE.TorusGeometry(0.033, 0.004, 4, 10), MAT.blackPoly, 0, 0, -0.07 + i * 0.028); pump.add(r); }
+  const stock = mesh(new THREE.BoxGeometry(0.05, 0.09, 0.34), MAT.wood, 0, -0.05, 0.3); stock.rotation.x = 0.18; g.add(stock);
+  const grip = mesh(new THREE.BoxGeometry(0.045, 0.12, 0.06), MAT.wood, 0, -0.08, 0.13); grip.rotation.x = 0.4; g.add(grip);
+  const guard = mesh(new THREE.TorusGeometry(0.03, 0.006, 4, 10, Math.PI), MAT.metal, 0, -0.045, 0.06); guard.rotation.y = Math.PI / 2; g.add(guard);
+  hands(g, [0.01, -0.1, 0.14], [0.0, -0.05, -0.36]);
+  const flash = muzzleFlash(0.18); flash.position.set(0, 0.02, -0.8); g.add(flash);
+  return { root: g, pump, flash, muzzle: new THREE.Vector3(0, 0.02, -0.8), hip: new THREE.Vector3(0.19, -0.22, -0.46) };
+}
+
+export function makePistol() {
+  const g = new THREE.Group();
+  const slide = pivot(g, 0, 0.02, -0.08);
+  slide.add(mesh(new THREE.BoxGeometry(0.035, 0.04, 0.2), MAT.metal));
+  for (let i = 0; i < 6; i++) slide.add(mesh(new THREE.BoxGeometry(0.037, 0.03, 0.004), MAT.metalWorn, 0, 0, 0.06 + i * 0.008));
+  slide.add(mesh(new THREE.BoxGeometry(0.008, 0.01, 0.01), MAT.metalWorn, 0, 0.025, -0.09));
+  g.add(mesh(new THREE.BoxGeometry(0.032, 0.03, 0.17), MAT.blackPoly, 0, -0.012, -0.08));
+  const grip = mesh(new THREE.BoxGeometry(0.032, 0.11, 0.05), MAT.blackPoly, 0, -0.07, 0.0); grip.rotation.x = 0.25; g.add(grip);
+  hands(g, [0.0, -0.08, 0.02], [-0.03, -0.09, 0.0]);
+  const flash = muzzleFlash(0.1); flash.position.set(0, 0.02, -0.2); g.add(flash);
+  return { root: g, slide, flash, muzzle: new THREE.Vector3(0, 0.02, -0.2), hip: new THREE.Vector3(0.14, -0.15, -0.32) };
+}
+
+export function makeSniper() {
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.BoxGeometry(0.055, 0.065, 0.34), MAT.metal, 0, 0, -0.02));
+  const barrel = mesh(new THREE.CylinderGeometry(0.014, 0.019, 0.8, 7), MAT.metal, 0, 0.01, -0.6); barrel.rotation.x = Math.PI / 2; g.add(barrel);
+  const brake = mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.08, 7), MAT.metalWorn, 0, 0.01, -1.02); brake.rotation.x = Math.PI / 2; g.add(brake);
+  for (let i = 0; i < 3; i++) g.add(mesh(new THREE.BoxGeometry(0.05, 0.008, 0.012), MAT.blackPoly, 0, 0.01, -1.0 - i * 0.02));
+  const hand = mesh(new THREE.BoxGeometry(0.06, 0.06, 0.4), MAT.blackPoly, 0, -0.01, -0.36); g.add(hand);
+  for (let i = 0; i < 7; i++) g.add(mesh(new THREE.BoxGeometry(0.062, 0.012, 0.025), MAT.metal, 0, 0.025, -0.22 - i * 0.04));
+  // scope
+  const sc = mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.3, 7), MAT.blackPoly, 0, 0.085, -0.05); sc.rotation.x = Math.PI / 2; g.add(sc);
+  const bellF = mesh(new THREE.CylinderGeometry(0.038, 0.027, 0.08, 7), MAT.blackPoly, 0, 0.085, -0.23); bellF.rotation.x = Math.PI / 2; g.add(bellF);
+  const bellB = mesh(new THREE.CylinderGeometry(0.027, 0.033, 0.06, 7), MAT.blackPoly, 0, 0.085, 0.13); bellB.rotation.x = Math.PI / 2; g.add(bellB);
+  const lens = mesh(new THREE.CircleGeometry(0.034, 18), MAT.lens, 0, 0.085, -0.271); lens.rotation.y = Math.PI; g.add(lens);
+  const turret = mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.03, 7), MAT.metalWorn, 0, 0.12, -0.05); g.add(turret);
+  const turret2 = mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.03, 7), MAT.metalWorn, 0.033, 0.085, -0.05); turret2.rotation.z = Math.PI / 2; g.add(turret2);
+  for (const z of [-0.12, 0.04]) g.add(mesh(new THREE.BoxGeometry(0.03, 0.04, 0.02), MAT.metal, 0, 0.05, z));
+  // bolt
+  const bolt = pivot(g, 0.035, 0.015, 0.06);
+  const bh = mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.07, 6), MAT.metalWorn, 0.03, 0, 0); bh.rotation.z = Math.PI / 2; bolt.add(bh);
+  bolt.add(mesh(new THREE.SphereGeometry(0.014, 8, 6), MAT.metalWorn, 0.07, 0, 0));
+  g.add(mesh(new THREE.BoxGeometry(0.04, 0.1, 0.06), MAT.blackPoly, 0, -0.07, -0.08));           // magazine
+  const grip = mesh(new THREE.BoxGeometry(0.045, 0.12, 0.055), MAT.blackPoly, 0, -0.08, 0.15); grip.rotation.x = 0.35; g.add(grip);
+  const stock = mesh(new THREE.BoxGeometry(0.05, 0.11, 0.36), MAT.blackPoly, 0, -0.035, 0.38); g.add(stock);
+  g.add(mesh(new THREE.BoxGeometry(0.052, 0.03, 0.2), MAT.metal, 0, 0.035, 0.36));               // cheek rest
+  g.add(mesh(new THREE.BoxGeometry(0.056, 0.12, 0.025), MAT.glove, 0, -0.035, 0.57));            // butt pad
+  hands(g, [0.0, -0.1, 0.16], [0.0, -0.06, -0.38]);
+  const flash = muzzleFlash(0.28); flash.position.set(0, 0.01, -1.08); g.add(flash);
+  return { root: g, bolt, flash, muzzle: new THREE.Vector3(0, 0.01, -1.08), hip: new THREE.Vector3(0.2, -0.25, -0.68), ads: new THREE.Vector3(0, -0.085, -0.42) };
+}
+
+function muzzleFlash(size) {
+  const g = new THREE.Group();
+  const mat = new THREE.SpriteMaterial({ map: TEX.glow, color: 0xffd9a0, blending: THREE.AdditiveBlending, depthWrite: false });
+  for (let i = 0; i < 3; i++) { const s = new THREE.Sprite(mat); s.scale.setScalar(size * (1 - i * 0.25)); s.position.z = -i * size * 0.3; g.add(s); }
+  const l = new THREE.PointLight(0xffb060, 0, 6, 2); g.add(l); g.userData.light = l;
+  g.visible = false;
+  return g;
+}
+
+
+// ---------------- hit flash and death for the 3D monsters ----------------
+// hurt: a short swell; die(t): the body falls over and slowly sinks, a flyer tumbles
+function alive(m) {
+  const side = Math.random() < 0.5 ? -1 : 1, anim = m.anim;
+  m.anim = (t, speed, attack, hurt) => { anim(t, speed, attack); m.root.scale.setScalar(hurt ? 1.06 : 1); };
+  m.die = t => {
+    const k = Math.min(1, t * 3);
+    m.root.scale.setScalar(1);
+    if (m.kind === 'hollow') m.root.rotation.x = -1.45 * k * k;
+    else if (m.kind === 'flyer') m.root.rotation.x = t * 5;
+    else m.root.rotation.z = side * 1.4 * k * k;
+    if (t > 6) m.root.position.y -= 0.003;
+  };
+  return m;
+}
+export const makeHollow = () => alive(rawHollow());
+export const makeCrawler = () => alive(rawCrawler());
+export const makeSpitter = () => alive(rawSpitter());
+export const makeFlyer = () => alive(rawFlyer(1));
+export function setCamera() {}
+
+// ================= props =================
 export function makeLamp() {           // a bare hanging bulb on a wire
   const g = new THREE.Group();
   g.add(mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.8, 4), new THREE.MeshBasicMaterial({ color: 0x111111 }), 0, -0.4, 0));
@@ -245,4 +573,3 @@ export function makeAmmo() {
     for (let i = 0; i < 4; i++) { px(g, 3 + i * 3, 2, '#07050a', 3, 6); px(g, 4 + i * 3, 2, '#b02c24', 1, 4); px(g, 4 + i * 3, 6, '#d8a83a', 1, 1); }
   }, 0.4);
 }
-export { RAMPS };

@@ -29,7 +29,8 @@ games/<id>/art.jpg      wide key art (16:9) that fills the screen when the game 
    ```json
    {"id": "my-game", "title": "MY GAME", "tagline": "One line about it", "genre": "Аркада",
     "meta": ["1 игрок", "сохранения в облаке"], "path": "games/my-game/",
-    "cover": "games/my-game/cover.png", "art": "games/my-game/art.jpg", "accent": "#4a9a6a"}
+    "cover": "games/my-game/cover.png", "art": "games/my-game/art.jpg", "accent": "#4a9a6a",
+    "video": "games/my-game/cover.mp4"}
    ```
 
 3. In the game, before its own script:
@@ -67,8 +68,9 @@ Isometric pixel car combat: arenas, races and a long muddy forest rally.
 
 ### HOLLOW
 
-First-person pixel horror shooter in 3D (three.js). The world is drawn at 240 pixels tall and scaled up without
-smoothing; monsters and guns are pixel-art sprites painted in code (`games/hollow/pixel.js`), Doom-style.
+First-person pixel horror shooter in 3D (three.js), in the same "pixel 3D" style as Wreck Arena's cars:
+low-poly flat-shaded models with pixel textures, the whole frame drawn 240 pixels tall and scaled up without smoothing.
+Monsters, guns and hands are built from code in `games/hollow/models.js`.
 A "cheap body camera" shader (`camfx.js`) adds grain, dithering, interference near monsters
 and tunnel vision when hurt. All sound is synthesized; the hero's voice uses the phone's speech synthesis, with subtitles.
 
@@ -79,7 +81,9 @@ and tunnel vision when hurt. All sound is synthesized; the hero's voice uses the
   and walk along it before sliding off. Purple darkness rises from below. Score is the best height.
 - Phone: joystick where the left thumb lands, drag the right side to look, the fire button also turns the camera, landscape
 - Keyboard: WASD, mouse (click to lock), left click fire, right click or F scope, Space jump, R reload, Q swap, P/Esc pause
+- Shaft: you have 2000 health (20 times the house), and only one flyer attacks at a time; the darkness still kills
 - Saves: records in Telegram CloudStorage (`hollow_rec`), settings locally
+- Library video: `games/hollow/cover.mp4`, recorded from the game itself
 
 ## Access
 

@@ -17,7 +17,7 @@
  {
   "id": "hollow",
   "title": "HOLLOW",
-  "tagline": "Пиксельный хоррор-шутер от первого лица",
+  "tagline": "Пиксельный 3D-хоррор от первого лица",
   "genre": "Хоррор · Шутер",
   "meta": [
    "2 режима",
@@ -27,6 +27,7 @@
   "path": "games/hollow/",
   "cover": "games/hollow/cover.png",
   "art": "games/hollow/art.jpg",
-  "accent": "#8a34e8"
+  "accent": "#8a34e8",
+  "video": "games/hollow/cover.mp4"
  }
 ]
