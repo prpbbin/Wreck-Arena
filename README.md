@@ -1,6 +1,6 @@
 # PlayMeen — private games library
 
-A console-style home screen in the spirit of PlayStation 5, in a yellow tech-noir theme, for private games,
+A console-style home screen in the spirit of PlayStation 5, in Discord and PlayStation blue, for private games,
 running as a **Telegram Mini App** behind the bot. The page at https://ank8dev.github.io/Wreck-Arena/
 only starts inside Telegram, and only for the Telegram users listed in `ALLOW` in `platform/tg.js`.
 Anyone else sees their Telegram ID and "no access".
@@ -20,11 +20,11 @@ games/<id>/cover.png    square tile icon
 games/<id>/art.jpg      wide key art (16:9) that fills the screen when the game is selected
 ```
 
-## Themes
+## Look
 
-The palette button at the top right opens the theme sheet: Жёлтая, Ночь, Неон, Мята, Закат, Светлая.
-Themes live in `THEMES` in `index.html` (page color, brand color, text on brand, two glow colors).
-The choice is saved locally and in CloudStorage (`pf_theme`), so both devices match.
+One blue theme: Discord blurple (#5865f2) and PlayStation blue (#0070d1) on deep navy.
+The brand screen draws slow silk ribbons of light and drifting dust on a canvas (`fx` in `index.html`),
+only while it is visible. Fonts: Unbounded for headings, Onest for text (both with Cyrillic).
 
 ## Adding a game
 
