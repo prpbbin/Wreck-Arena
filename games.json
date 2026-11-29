@@ -13,5 +13,20 @@
   "cover": "games/wreck-arena/cover.png",
   "accent": "#e8742c",
   "art": "games/wreck-arena/art.jpg"
+ },
+ {
+  "id": "hollow",
+  "title": "HOLLOW",
+  "tagline": "Пиксельный хоррор-шутер от первого лица",
+  "genre": "Хоррор · Шутер",
+  "meta": [
+   "2 режима",
+   "рекорды в облаке",
+   "фиолетовая кровь"
+  ],
+  "path": "games/hollow/",
+  "cover": "games/hollow/cover.png",
+  "art": "games/hollow/art.jpg",
+  "accent": "#8a34e8"
  }
 ]

@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>HOLLOW</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Pixelify+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#ece6f2;--mute:rgba(236,230,242,.6);--violet:#a35cff;--violet2:#6b2fd1;--blood:#8a2cff;--bad:#ff3d52;
+  --ti:0px;--li:0px;--ri:0px;--bi:0px;
+  --ease:cubic-bezier(.2,.8,.2,1);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#050307;color:var(--ink);overflow:hidden;touch-action:none;
+  font-family:'Pixelify Sans',monospace;user-select:none;-webkit-user-select:none;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
+canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+.H{font-family:'Press Start 2P',monospace;text-transform:uppercase;letter-spacing:0;font-weight:400}
+.hide{display:none!important}
+
+/* film grain and vignette over everything, cheap and very effective for horror */
+#grain{position:fixed;inset:-50%;pointer-events:none;opacity:.07;mix-blend-mode:overlay;z-index:5;animation:grain .5s steps(4) infinite}
+@keyframes grain{0%{transform:translate(0,0)}25%{transform:translate(-3%,2%)}50%{transform:translate(2%,-3%)}75%{transform:translate(-2%,-1%)}}
+#vig{position:fixed;inset:0;pointer-events:none;z-index:4;background:radial-gradient(ellipse at center,transparent 45%,rgba(0,0,0,.75) 100%)}
+#hurt{position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;transition:opacity .15s;
+  background:radial-gradient(ellipse at center,transparent 35%,rgba(150,0,20,.75) 100%)}
+#dark{position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;
+  background:radial-gradient(ellipse at center,transparent 30%,rgba(70,0,140,.85) 100%)}
+
+/* ---------- menu ---------- */
+.screen{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;
+  padding:calc(18px + var(--ti)) calc(22px + var(--ri)) calc(18px + var(--bi)) calc(22px + var(--li))}
+#menu{background:radial-gradient(ellipse at 70% 30%,rgba(107,47,209,.25),transparent 60%),linear-gradient(#08050c,#030205)}
+#menu .top{display:flex;align-items:baseline;gap:14px}
+#menu h1{margin:0;font-size:clamp(28px,7vh,52px);line-height:1;letter-spacing:.08em;
+  text-shadow:0 0 30px rgba(163,92,255,.45)}
+#menu h1 span{color:var(--violet)}
+#menu .tag{color:var(--mute);font-size:13px}
+#modes{flex:1;display:flex;gap:14px;align-items:stretch;margin:16px 0 12px;min-height:0}
+.mode{flex:1;position:relative;border-radius:0;overflow:hidden;text-align:left;image-rendering:pixelated;
+  border:3px solid #2a2032;box-shadow:4px 4px 0 #000;background:#0d0912;display:flex;flex-direction:column;justify-content:flex-end;
+  padding:16px;transition:transform .25s var(--ease),border-color .25s}
+.mode:active{transform:scale(.98)}
+.mode img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.75}
+.mode::after{content:'';position:absolute;inset:0;background:linear-gradient(transparent 30%,rgba(5,3,8,.95))}
+.mode>*:not(img){position:relative;z-index:1}
+.mode h2{margin:0 0 8px;font-size:18px}
+.mode p{margin:0 0 8px;color:var(--mute);font-size:13px;line-height:1.35;max-width:36ch}
+.mode .rec{font-size:12px;color:var(--violet);font-weight:600;letter-spacing:.04em}
+.row{display:flex;gap:10px;align-items:center}
+.pill{padding:10px 18px;border-radius:0;background:#1c1622;border:2px solid #3a2e46;box-shadow:3px 3px 0 #000;font-size:15px;font-weight:600}
+.pill.main{background:var(--violet2);border-color:var(--violet);color:#fff}
+
+/* ---------- settings / pause / game over panels ---------- */
+.panel{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(3,2,5,.82);backdrop-filter:blur(6px)}
+.card{width:min(440px,90vw);max-height:90vh;overflow:auto;background:#0f0b14;border:3px solid #2a2032;border-radius:0;box-shadow:6px 6px 0 #000;padding:20px}
+.card h3{margin:0 0 10px;font-size:18px;line-height:1.3}
+.card .sub{color:var(--mute);font-size:14px;margin-bottom:14px;line-height:1.4}
+.card .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
+.card .stats div{background:#16111c;border:2px solid #241c2c;padding:10px 12px}
+.card .stats b{display:block;font-family:'Press Start 2P',monospace;font-size:16px;margin-bottom:4px}
+.card .stats span{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.08em}
+.card .btns{display:flex;flex-direction:column;gap:8px}
+.card .btns .pill{text-align:center;padding:13px}
+.set{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.06);font-size:14px}
+.set input[type=range]{width:150px;accent-color:var(--violet)}
+.tog{width:46px;height:26px;border-radius:0;background:rgba(255,255,255,.15);position:relative;transition:background .2s}
+.tog::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:0;background:#fff;transition:transform .2s}
+.tog.on{background:var(--violet)}.tog.on::after{transform:translateX(20px)}
+
+/* ---------- HUD ---------- */
+#hud{position:fixed;inset:0;z-index:10;pointer-events:none}
+#hud>*{position:absolute}
+#hp{left:calc(16px + var(--li));top:calc(12px + var(--ti));width:min(200px,30vw)}
+#hp .bar{height:10px;background:#000;border:2px solid #3a2e46;overflow:hidden}
+#hp .bar i{display:block;height:100%;width:100%;background:#d8283c;box-shadow:inset 0 2px 0 #ff6a72;transition:width .2s steps(6)}
+#hp .lbl{font-size:11px;color:var(--mute);margin-bottom:4px;letter-spacing:.1em}
+#info{left:50%;transform:translateX(-50%);top:calc(10px + var(--ti));text-align:center}
+#info .big{font-family:'Press Start 2P',monospace;font-size:20px;line-height:1;text-shadow:0 2px 10px #000}
+#info .small{font-size:11px;color:var(--mute);letter-spacing:.12em;text-transform:uppercase;margin-top:3px}
+#combo{left:50%;top:32%;transform:translate(-50%,-50%) scale(.6);font-family:'Press Start 2P',monospace;font-size:22px;
+  color:var(--violet);opacity:0;transition:opacity .2s,transform .2s var(--ease);text-shadow:0 0 18px rgba(163,92,255,.8)}
+#combo.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#cross{left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px}
+#cross i{position:absolute;background:rgba(255,255,255,.85);box-shadow:0 0 3px #000}
+#cross i:nth-child(1){left:10px;top:0;width:2px;height:7px}#cross i:nth-child(2){left:10px;bottom:0;width:2px;height:7px}
+#cross i:nth-child(3){top:10px;left:0;height:2px;width:7px}#cross i:nth-child(4){top:10px;right:0;height:2px;width:7px}
+#cross.hit i{background:var(--violet)}
+#hitm{left:50%;top:50%;width:30px;height:30px;margin:-15px;opacity:0;transition:opacity .25s}
+#hitm.on{opacity:1;transition:none}
+#hitm i{position:absolute;width:10px;height:2px;background:#fff;left:10px;top:14px}
+#hitm i:nth-child(1){transform:rotate(45deg) translate(9px)}#hitm i:nth-child(2){transform:rotate(135deg) translate(9px)}
+#hitm i:nth-child(3){transform:rotate(225deg) translate(9px)}#hitm i:nth-child(4){transform:rotate(315deg) translate(9px)}
+#ammo{right:calc(22px + var(--ri));bottom:calc(236px + var(--bi));text-align:right}
+#ammo b{font-family:'Press Start 2P',monospace;font-size:20px}
+#ammo span{color:var(--mute);font-size:14px}
+#ammo .w{font-size:11px;color:var(--mute);letter-spacing:.12em;text-transform:uppercase}
+#ammo .rl{color:var(--violet);font-size:12px;font-weight:600;letter-spacing:.1em}
+#rec{right:calc(66px + var(--ri));top:calc(20px + var(--ti));font:600 12px/1 ui-monospace,Menlo,monospace;letter-spacing:.12em;color:rgba(255,255,255,.75)}
+#rec::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:#ff2a3a;margin-right:6px;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+#sub{left:50%;bottom:calc(22px + var(--bi));transform:translateX(-50%);max-width:60vw;text-align:center;font-size:16px;line-height:1.4;
+  padding:6px 14px;border-radius:0;background:rgba(0,0,0,.7);opacity:0;transition:opacity .3s}
+#sub.on{opacity:1}
+#toast{left:50%;top:22%;transform:translateX(-50%);text-align:center;font-family:'Press Start 2P',monospace;font-size:16px;letter-spacing:.04em;line-height:1.4;
+  text-transform:uppercase;opacity:0;transition:opacity .4s;text-shadow:0 0 20px rgba(163,92,255,.7)}
+#toast.on{opacity:1}
+#toast small{display:block;font-family:'Pixelify Sans',monospace;font-size:13px;letter-spacing:.02em;text-transform:none;color:var(--mute);margin-top:4px}
+#darkbar{left:calc(16px + var(--li));top:calc(48px + var(--ti));width:min(200px,30vw)}
+#darkbar .lbl{font-size:11px;color:var(--mute);letter-spacing:.1em;margin-bottom:4px}
+#darkbar .bar{height:8px;background:#000;border:2px solid #3a2e46;overflow:hidden}
+#darkbar .bar i{display:block;height:100%;background:var(--violet)}
+/* scope */
+#scope{position:fixed;inset:0;z-index:9;pointer-events:none;opacity:0;transition:opacity .08s;
+  background:radial-gradient(circle at center,transparent 0,transparent calc(min(42vh,42vw)),#000 calc(min(42vh,42vw) + 2px))}
+#scope.on{opacity:1}
+#scope::before,#scope::after{content:'';position:absolute;left:50%;top:50%;background:rgba(0,0,0,.85)}
+#scope::before{width:min(84vh,84vw);height:1.5px;transform:translate(-50%,-50%)}
+#scope::after{height:min(84vh,84vw);width:1.5px;transform:translate(-50%,-50%)}
+#scope i{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#ff3d52;box-shadow:0 0 6px #ff3d52}
+
+/* touch controls */
+#ctl{position:fixed;inset:0;z-index:11}
+#stick{position:fixed;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:0;border:3px solid rgba(255,255,255,.18);
+  background:rgba(255,255,255,.04);opacity:0;pointer-events:none;transition:opacity .15s}
+#stick.on{opacity:1}
+#stick i{position:absolute;left:30px;top:30px;width:46px;height:46px;border-radius:0;background:rgba(255,255,255,.3)}
+.b{position:fixed;border-radius:0;display:flex;box-shadow:3px 3px 0 rgba(0,0,0,.6);align-items:center;justify-content:center;
+  background:rgba(20,14,26,.55);border:3px solid rgba(255,255,255,.22);color:rgba(255,255,255,.85);
+  font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;backdrop-filter:blur(4px)}
+.b.down{background:rgba(163,92,255,.45);border-color:var(--violet)}
+.b svg{width:44%;height:44%}
+#bFire{width:86px;height:86px;right:calc(26px + var(--ri));bottom:calc(76px + var(--bi));background:rgba(163,92,255,.25);border-color:rgba(163,92,255,.6)}
+#bJump{width:62px;height:62px;right:calc(126px + var(--ri));bottom:calc(30px + var(--bi))}
+#bAim{width:58px;height:58px;right:calc(124px + var(--ri));bottom:calc(112px + var(--bi))}
+#bReload{width:48px;height:48px;right:calc(30px + var(--ri));bottom:calc(178px + var(--bi))}
+#bSwap{width:48px;height:48px;right:calc(88px + var(--ri));bottom:calc(178px + var(--bi))}
+#bPause{width:40px;height:40px;right:calc(16px + var(--ri));top:calc(10px + var(--ti));pointer-events:auto}
+#rotate{position:fixed;inset:0;z-index:60;background:#050307;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;text-align:center;padding:30px}
+#rotate svg{width:70px;height:70px;animation:rot 2s ease-in-out infinite}
+@keyframes rot{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(90deg)}}
+@media (orientation:portrait) and (pointer:coarse){#rotate.need{display:flex}}
+#loading{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:#050307;font-size:14px;color:var(--mute)}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="scope"><i></i></div>
+
+<div id="hud" class="hide">
+  <div id="hp"><div class="lbl">ЗДОРОВЬЕ</div><div class="bar"><i></i></div></div>
+  <div id="darkbar" class="hide"><div class="lbl">ТЬМА ПОД ТОБОЙ</div><div class="bar"><i></i></div></div>
+  <div id="info"><div class="big"></div><div class="small"></div></div>
+  <div id="combo"></div>
+  <div id="cross"><i></i><i></i><i></i><i></i></div>
+  <div id="hitm"><i></i><i></i><i></i><i></i></div>
+  <div id="ammo"><div class="w"></div><b></b> <span></span><div class="rl"></div></div>
+  <div id="toast"></div>
+  <div id="rec"></div>
+  <div id="sub"></div>
+</div>
+
+<div id="ctl" class="hide">
+  <div id="stick"><i></i></div>
+  <div class="b" id="bFire" data-btn="fire"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg></div>
+  <div class="b" id="bJump" data-btn="jump"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 15l7-7 7 7"/></svg></div>
+  <div class="b" id="bAim" data-btn="aim">ПРИЦ</div>
+  <div class="b" id="bReload" data-btn="reload"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></div>
+  <div class="b" id="bSwap" data-btn="swap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 8h14l-4-4M20 16H6l4 4"/></svg></div>
+  <button class="b" id="bPause"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button>
+</div>
+
+<div id="menu" class="screen hide">
+  <div class="top"><h1 class="H">HOLL<span>O</span>W</h1><div class="tag">Дом, который ест людей</div></div>
+  <div id="modes">
+    <button class="mode" data-mode="purge">
+      <img src="purge.jpg" alt="">
+      <h2 class="H">Зачистка</h2>
+      <p>Гнилой дом, этаж за этажом. Убей всё, что шевелится, и найди дверь вниз.</p>
+      <div class="rec" id="recPurge"></div>
+    </button>
+    <button class="mode" data-mode="shaft">
+      <img src="shaft.jpg" alt="">
+      <h2 class="H">Шахта</h2>
+      <p>Отдача снайперки толкает тебя вверх. Сбивай летунов, чтобы взлететь выше. Снизу поднимается тьма.</p>
+      <div class="rec" id="recShaft"></div>
+    </button>
+  </div>
+  <div class="row"><button class="pill" id="bSettings">Настройки</button><button class="pill" id="bLibrary">Библиотека</button></div>
+</div>
+
+<div id="settings" class="panel hide"><div class="card">
+  <h3 class="H">Настройки</h3>
+  <div class="set">Чувствительность<input type="range" id="sSens" min="0.3" max="2.5" step="0.05"></div>
+  <div class="set">Громкость<input type="range" id="sVol" min="0" max="1" step="0.05"></div>
+  <div class="set">Голос героя<div class="tog" id="sVoice"></div></div>
+  <div class="set">Тряска камеры<div class="tog" id="sShake"></div></div>
+  <div class="btns" style="margin-top:16px"><button class="pill main" id="bSetDone">Готово</button></div>
+</div></div>
+
+<div id="pause" class="panel hide"><div class="card">
+  <h3 class="H">Пауза</h3>
+  <div class="btns">
+    <button class="pill main" id="bResume">Продолжить</button>
+    <button class="pill" id="bRestart">Начать заново</button>
+    <button class="pill" id="bPauseSet">Настройки</button>
+    <button class="pill" id="bToMenu">В меню</button>
+  </div>
+</div></div>
+
+<div id="over" class="panel hide"><div class="card">
+  <h3 class="H" id="overT"></h3>
+  <div class="sub" id="overS"></div>
+  <div class="stats" id="overStats"></div>
+  <div class="btns">
+    <button class="pill main" id="bAgain">Ещё раз</button>
+    <button class="pill" id="bOverMenu">В меню</button>
+  </div>
+</div></div>
+
+<div id="rotate"><svg viewBox="0 0 24 24" fill="none" stroke="#a35cff" stroke-width="1.6"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>
+  <div>Поверни телефон горизонтально</div></div>
+<div id="loading">Загрузка...</div>
+
+<script src="../../platform/tg.js"></script>
+<script type="module" src="main.js"></script>
+</body>
+</html>

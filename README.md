@@ -65,6 +65,22 @@ Isometric pixel car combat: arenas, races and a long muddy forest rally.
 - Phone: joystick on the left, buttons on the right, landscape
 - Saves: Telegram CloudStorage (keys `s0..sN`, `sn`, kept from before the library), plus a local copy
 
+### HOLLOW
+
+First-person pixel horror shooter in 3D (three.js). The world is drawn at 240 pixels tall and scaled up without
+smoothing; monsters and guns are pixel-art sprites painted in code (`games/hollow/pixel.js`), Doom-style.
+A "cheap body camera" shader (`camfx.js`) adds grain, dithering, interference near monsters
+and tunnel vision when hurt. All sound is synthesized; the hero's voice uses the phone's speech synthesis, with subtitles.
+
+- **Зачистка**: a random rotten house, floor after floor. Kill every monster, then a purple hatch opens down.
+  Shotgun and pistol, med kits and shells. Monsters: Пустой (tall), Ползун (fast), Плевун (spits), Летун (flies).
+- **Шахта**: an endless round shaft. Sniper recoil pushes you opposite to where you aim, so shooting down throws you up.
+  Killing a flyer launches you much higher, kills in a row grow the boost. You can cling to the wall for a moment
+  and walk along it before sliding off. Purple darkness rises from below. Score is the best height.
+- Phone: joystick where the left thumb lands, drag the right side to look, the fire button also turns the camera, landscape
+- Keyboard: WASD, mouse (click to lock), left click fire, right click or F scope, Space jump, R reload, Q swap, P/Esc pause
+- Saves: records in Telegram CloudStorage (`hollow_rec`), settings locally
+
 ## Access
 
 The allow-list is checked in the page itself (there is no server), so it keeps strangers out of the normal path
