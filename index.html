@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>VOLT</title>
+<title>PlayMeen</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -65,7 +65,7 @@ body.home #glow{opacity:0}
 #top{display:flex;align-items:center;gap:14px;height:36px}
 #brand{display:flex;align-items:center;gap:9px}
 #brand svg{width:26px;height:26px}
-#brand b{font-family:Manrope,sans-serif;font-weight:700;font-size:17px;letter-spacing:.06em}
+#brand b{font-family:Manrope,sans-serif;font-weight:700;font-size:17px;letter-spacing:-.01em}
 #tabs{display:flex;gap:22px;margin-left:20px;font-family:Manrope,sans-serif;font-weight:600;font-size:15px}
 #tabs span{position:relative}
 #tabs span::after{content:"";position:absolute;left:0;right:0;bottom:-7px;height:2px;border-radius:2px;background:var(--ink)}
@@ -125,7 +125,7 @@ body.home #play{background:var(--yellow)}
 #boot::before{content:"";position:absolute;width:60vmin;height:60vmin;border-radius:50%;filter:blur(50px);
   background:radial-gradient(closest-side,rgba(247,201,72,.35),transparent);animation:fade 1.2s var(--ease) both}
 #boot svg{position:relative;width:76px;height:76px;animation:pop .9s var(--ease) both}
-#boot b{position:relative;font-family:Manrope,sans-serif;font-weight:700;font-size:22px;letter-spacing:.3em;margin-right:-.3em;animation:rise 1s .25s var(--ease) both}
+#boot b{position:relative;font-family:Manrope,sans-serif;font-weight:700;font-size:26px;letter-spacing:-.01em;animation:rise 1s .25s var(--ease) both}
 @keyframes pop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
 @keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @keyframes fade{from{opacity:0}to{opacity:1}}
@@ -156,17 +156,17 @@ body.home #play{background:var(--yellow)}
 </div>
 <div id="glow"></div><div id="shade"></div>
 
-<!-- the logo: a soft yellow square with a rounded V -->
+<!-- the logo: a soft yellow square with a rounded play mark -->
 <svg width="0" height="0" style="position:absolute"><defs>
   <symbol id="logo" viewBox="0 0 100 100">
     <rect x="4" y="4" width="92" height="92" rx="28" fill="var(--logo-fill,#f7c948)"/>
-    <path d="M31 33 L50 67 L69 33" fill="none" stroke="var(--logo-ink,#0c0c0e)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M38 31 L68 50 L38 69 Z" fill="var(--logo-ink,#0c0c0e)" stroke="var(--logo-ink,#0c0c0e)" stroke-width="10" stroke-linejoin="round"/>
   </symbol>
 </defs></svg>
 
 <div id="ui">
   <div id="top">
-    <div id="brand"><svg><use href="#logo"/></svg><b>VOLT</b></div>
+    <div id="brand"><svg><use href="#logo"/></svg><b>PlayMeen</b></div>
     <div id="tabs"><span>Игры</span></div>
     <div id="spacer"></div>
     <span id="clock"></span>
@@ -185,7 +185,7 @@ body.home #play{background:var(--yellow)}
 </div>
 
 <div id="launch"><img id="lImg" alt=""><div class="bar"></div></div>
-<div id="boot"><svg><use href="#logo"/></svg><b>VOLT</b></div>
+<div id="boot"><svg><use href="#logo"/></svg><b>PlayMeen</b></div>
 
 <script src="platform/tg.js"></script>
 <script>
@@ -241,7 +241,7 @@ function fillHero(item) {
   const runs = lastRuns();
   if (item.home) {
     $('#kicker').textContent = 'Добро пожаловать';
-    $('#title').innerHTML = LOGO + 'VOLT';
+    $('#title').innerHTML = LOGO + 'PlayMeen';
     $('#tag').textContent = me ? `Привет, ${me.name}. ${games.length ? 'Выбери игру сверху.' : 'Игр пока нет.'}` : '';
     const g = recentGame();                      // Play on the home tile continues the last game
     $('#play').disabled = !g;
@@ -295,7 +295,7 @@ function buildRow() {
     const t = document.createElement('button');
     t.className = 'tile' + (it.home ? ' home' : '');
     t.dataset.i = i;
-    t.setAttribute('aria-label', it.home ? 'VOLT' : it.title);
+    t.setAttribute('aria-label', it.home ? 'PlayMeen' : it.title);
     if (it.home) t.innerHTML = LOGO;
     else t.append(Object.assign(document.createElement('img'), {src: it.cover, alt: ''}));
     t.onclick = () => (i === sel && !it.home ? launch() : select(i, true));
