@@ -1,5 +1,21 @@
 [
  {
+  "id": "goldtide",
+  "title": "GOLDTIDE",
+  "tagline": "Pixel pirate arcade: get rich any way you like",
+  "genre": "Action · Pirates",
+  "meta": [
+   "open sea",
+   "6 crew",
+   "5 bosses",
+   "cloud saves"
+  ],
+  "path": "games/goldtide/",
+  "cover": "games/goldtide/cover.png",
+  "art": "games/goldtide/art.jpg",
+  "accent": "#ffc83a"
+ },
+ {
   "id": "wreck-arena",
   "title": "WRECK ARENA",
   "tagline": "Пиксельные битвы на машинах насмерть",

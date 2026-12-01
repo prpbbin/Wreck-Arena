@@ -92,6 +92,20 @@ and tunnel vision when hurt. All sound is synthesized; the hero's voice uses the
 - Saves: records in Telegram CloudStorage (`hollow_rec`), settings locally
 - Library video: `games/hollow/cover.mp4`, recorded from the game itself
 
+### GOLDTIDE
+
+Isometric pixel pirate arcade in 3D (three.js, TypeScript, Vite). An open sea of 13 islands closed by a storm wall.
+The goal is wealth: climb the Gold Ledger of the richest people of the sea by bounties, contracts, ship heists,
+treasure maps and by beating the five crime bosses. UI and voices in English, voice lines with Russian subtitles.
+
+- Source: `projects/goldtide/` (`npm install`, `npm run dev`, `npm run build`). The build writes into `games/goldtide/`,
+  so Pages still serves plain files. Commit the build output together with the source.
+- Crew of six, swap any time: Kai (cuts the air, splits trees, houses and ships in half), Gill (amphibian, dives),
+  Dora (bombs), Vex (pistols), Mama Brine (witch, heals), Bo (anchor brawler). Each has 3 abilities and 3 upgrade tracks.
+- Keyboard: WASD, J/Space attack, K skill, L ultimate, E action, Q swap, M map, Esc pause
+- Saves: Telegram CloudStorage (`goldtide_save`) plus a local copy
+- Local test: on localhost the Telegram check is skipped; `?auto=1` starts a new game at once
+
 ## Access
 
 The allow-list is checked in the page itself (there is no server), so it keeps strangers out of the normal path
