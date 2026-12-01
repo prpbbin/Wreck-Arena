@@ -2,8 +2,9 @@
 // Sailing, cannon broadsides, boarding, sinking and being cut in half.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { scene, vcToon, GEO, shake, toScreen, cam } from './gfx';
+import { scene, vcMat, GEO, shake, toScreen, cam } from './gfx';
 import { PAL } from './palette';
+import { TEX } from './textures';
 import { FACTIONS, ISLANDS, SHIP_NAMES, WORLD_R, type FactionId } from './data';
 import { islands, type Island } from './world';
 import { cutObject } from './slice';
@@ -34,13 +35,14 @@ export const shipRank = (s: Ship) => SPEC[s.size].rank;
 
 // ---------- model ----------
 
-function pc(geo: THREE.BufferGeometry, color: number, x: number, y: number, z: number, sx: number, sy: number, sz: number, rx = 0, ry = 0, rz = 0) {
+function pc(geo: THREE.BufferGeometry, color: number, x: number, y: number, z: number, sx: number, sy: number, sz: number, rx = 0, ry = 0, rz = 0, tex: number = TEX.wood) {
   const g = geo.clone();
   g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz)));
   const ng = g.index ? g.toNonIndexed() : g;
   const n = ng.attributes.position.count, c = new THREE.Color(color), a = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
   ng.setAttribute('color', new THREE.BufferAttribute(a, 3));
+  ng.setAttribute('tex', new THREE.BufferAttribute(new Float32Array(n).fill(tex), 1));
   ng.deleteAttribute('uv');
   return ng;
 }
@@ -62,15 +64,15 @@ function shipGeo(size: ShipSize, sail: number, stripe: number, hull: number) {
     const h = L * 0.62;
     P.push(pc(GEO.cylLo, PAL.woodDark, 0, 1.4 + h / 2, L * m, 0.2, h, 0.2));
     for (const [y, w, hh] of [[0.45, 1.05, 0.34], [0.8, 0.85, 0.22]] as const) {
-      P.push(pc(GEO.box, sail, 0, 1.4 + h * y, L * m + 0.25, W * w * 1.25, h * hh, 0.14));
-      P.push(pc(GEO.box, stripe, 0, 1.4 + h * y, L * m + 0.33, W * w * 1.26, h * hh * 0.25, 0.06));
+      P.push(pc(GEO.box, sail, 0, 1.4 + h * y, L * m + 0.25, W * w * 1.25, h * hh, 0.14, 0, 0, 0, TEX.cloth));
+      P.push(pc(GEO.box, stripe, 0, 1.4 + h * y, L * m + 0.33, W * w * 1.26, h * hh * 0.25, 0.06, 0, 0, 0, TEX.cloth));
       P.push(pc(GEO.cylLo, PAL.woodDark, 0, 1.4 + h * (y + hh / 2), L * m, 0.08, W * w * 1.35, 0.08, 0, 0, Math.PI / 2));
     }
     P.push(pc(GEO.box, stripe, 0.4, 1.4 + h + 0.35, L * m, 0.8, 0.45, 0.06));            // flag
   }
   for (let i = 0; i < S.cannons; i++) for (const s of [-1, 1]) {
     const z = -L * 0.2 + (i + 0.5) * (L * 0.5 / S.cannons);
-    P.push(pc(GEO.cylLo, PAL.iron, s * (W / 2 + 0.2), 1.1, z, 0.2, 0.8, 0.2, 0, 0, Math.PI / 2));
+    P.push(pc(GEO.cylLo, PAL.iron, s * (W / 2 + 0.2), 1.1, z, 0.2, 0.8, 0.2, 0, 0, Math.PI / 2, TEX.metal));
   }
   const g = mergeGeometries(P)!;
   P.forEach(p => p.dispose());
@@ -89,7 +91,8 @@ function makeShip(size: ShipSize, faction: FactionId, role: Role, x: number, z: 
   const stripe = role === 'player' ? 0xe0303a : role === 'treasure' ? PAL.gold : F.color;
   const hull = role === 'player' ? 0x8a4a2a : faction === 'navy' ? 0x2a3a6a : role === 'treasure' ? 0x6a3a1a : PAL.wood;
   const obj = new THREE.Group();
-  const m = new THREE.Mesh(shipGeo(size, sail, stripe, hull), vcToon);
+  const m = new THREE.Mesh(shipGeo(size, sail, stripe, hull), vcMat);
+  m.castShadow = true; m.receiveShadow = true;
   obj.add(m);
   scene.add(obj);
   const S = SPEC[size];

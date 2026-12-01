@@ -10,7 +10,7 @@ import { ships, player as pship, spawnTrader, spawnPatrol, spawnHunter, spawnTre
 import { P, crewSay } from './skills';
 import { dropCoins, floatText, fxMagic, ring, burst } from './fx';
 import { sfx, say } from './audio';
-import { scene, cam, vcToon, shake, flat, GEO } from './gfx';
+import { scene, cam, vcMat, shake, flat, GEO } from './gfx';
 import { PAL } from './palette';
 import { rand, randi, pick, dist, fmt } from './util';
 import { toast, openPanel } from './ui';
@@ -340,7 +340,7 @@ export function landContext(): Ctx | null {
   for (const m of G.maps) if (m.island === is.def.id && dist(P.x, P.z, m.x, m.z) < 2.5) {
     return { label: 'DIG', fn: () => {
       G.maps.splice(G.maps.indexOf(m), 1);
-      const ch = new THREE.Mesh(SHAPES.chest(), vcToon);
+      const ch = new THREE.Mesh(SHAPES.chest(), vcMat);
       ch.position.set(m.x, (is.groundY(m.x, m.z) ?? 1) - 1, m.z); scene.add(ch);
       burst(m.x, 1, m.z, PAL.sandDark, 20, { speed: 5, up: 6, size: 0.4, life: 0.8 });
       sfx.wood();

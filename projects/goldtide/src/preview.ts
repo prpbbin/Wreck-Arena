@@ -1,6 +1,6 @@
 // Temporary preview scene: shows the world, the crew and the bosses without game logic.
 import * as THREE from 'three';
-import { initGfx, scene, cam, updateCamera, render } from './gfx';
+import { initGfx, scene, cam, updateCamera, render, setQuality } from './gfx';
 import { buildWorld, updateWorld, islands } from './world';
 import { createCharacter, animate, type Anim } from './character';
 import { CREW, BOSSES } from './data';
@@ -9,7 +9,7 @@ import { initShips, player, spawnTrader, spawnTreasure, updateShips, ships } fro
 import { initFx, updateFx } from './fx';
 import { cutObject, updateSlices } from './slice';
 
-initGfx(document.getElementById('gl') as HTMLCanvasElement);
+initGfx(document.getElementById('gl') as HTMLCanvasElement, (new URLSearchParams(location.search).get('q') as any) || 'high');
 buildWorld(); initFx(); initShips();
 const q = new URLSearchParams(location.search);
 const view = q.get('v') || 'crew';
@@ -55,7 +55,7 @@ function frame(now: number) {
   }
   updateSlices(dt); updateFx(dt);
   updateShips(dt, t, null);
-  updateCamera(dt); updateWorld(t, cam.target.x, cam.target.z, cam.viewH); render(t);
+  updateCamera(dt); updateWorld(t, cam.target.x, cam.target.z, cam.viewH); render(t, dt);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

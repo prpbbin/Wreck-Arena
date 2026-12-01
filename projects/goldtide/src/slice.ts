@@ -2,7 +2,7 @@
 // one side of the cut. Then the halves fall apart (or sink, for ships) and disappear.
 // Clipping planes are in world space, so every frame they are moved together with their half.
 import * as THREE from 'three';
-import { scene } from './gfx';
+import { scene, copyShaderHooks } from './gfx';
 
 interface Half {
   o: THREE.Object3D; local: THREE.Plane; plane: THREE.Plane; mats: THREE.Material[];
@@ -37,7 +37,9 @@ export function cutObject(obj: THREE.Object3D, point: THREE.Vector3, normal: THR
       let mm = swap.get(src);
       if (!mm) {
         mm = src.clone();
+        copyShaderHooks(src, mm);
         mm.clippingPlanes = [plane];
+        mm.clipShadows = true;
         if (mm.side === THREE.FrontSide) mm.side = THREE.DoubleSide;
         swap.set(src, mm); mats.push(mm);
       }

@@ -1,8 +1,8 @@
 // Fighting on land and on decks: units (crew, enemies, bosses, townsfolk), movement with collisions,
 // actions with a hit moment, projectiles, damage, cutting and breaking props, and the enemy AI.
 import * as THREE from 'three';
-import { scene, cam, shake, toon, GEO, flat, toScreen } from './gfx';
-import { createCharacter, animate, type Rig, type Anim, type Look } from './character';
+import { scene, cam, shake, mat, GEO, flat, toScreen, flashLight, glow } from './gfx';
+import { createCharacter, animate, dissolve, type Rig, type Anim, type Look } from './character';
 import { ENEMIES, FACTIONS, GRUNT_LINES, type EnemyDef, type FactionId } from './data';
 import { type Island, type Prop, type Camp, propsNear, PROP_TOUGH } from './world';
 import { cutObject } from './slice';
@@ -282,12 +282,12 @@ const projLook: Record<string, () => THREE.Mesh> = {
   bullet: () => new THREE.Mesh(GEO.sphereLo, flat(0x2a2a2a)),
   ball: () => new THREE.Mesh(GEO.sphereLo, flat(0x1a1a22)),
   bomb: () => new THREE.Mesh(GEO.sphereLo, flat(0x1a1a1a)),
-  bolt: () => new THREE.Mesh(GEO.sphereLo, flat(0x8aff6a)),
-  fire: () => new THREE.Mesh(GEO.sphereLo, flat(PAL.fire)),
-  coin: () => new THREE.Mesh(GEO.cylLo, flat(PAL.gold)),
-  water: () => new THREE.Mesh(GEO.sphereLo, flat(PAL.water)),
-  barrel: () => new THREE.Mesh(GEO.cyl, toon(PAL.wood)),
-  gold: () => new THREE.Mesh(GEO.box, toon(PAL.gold)),
+  bolt: () => new THREE.Mesh(GEO.sphereLo, glow(0x8aff6a, 5)),
+  fire: () => new THREE.Mesh(GEO.sphereLo, glow(PAL.fire, 5)),
+  coin: () => new THREE.Mesh(GEO.cylLo, mat(PAL.gold, { metal: 0.9, rough: 0.3, emissive: 0x6a4a00 })),
+  water: () => new THREE.Mesh(GEO.sphereLo, mat(PAL.water, { rough: 0.1 })),
+  barrel: () => new THREE.Mesh(GEO.cyl, mat(PAL.wood)),
+  gold: () => new THREE.Mesh(GEO.box, mat(PAL.gold, { metal: 0.9, rough: 0.3 })),
 };
 const PSIZE: Record<string, number> = { bullet: 0.14, ball: 0.4, bomb: 0.35, bolt: 0.3, fire: 0.45, coin: 0.3, water: 0.35, barrel: 0.5, gold: 0.7 };
 const pool: Record<string, THREE.Mesh[]> = {};
@@ -299,6 +299,7 @@ export function shoot(o: Partial<Proj> & { x: number; y: number; z: number; vx: 
   if (o.kind === 'coin') mesh.scale.set(s, 0.06, s); else if (o.kind === 'barrel') mesh.scale.set(0.45, 0.9, 0.45); else mesh.scale.setScalar(s);
   mesh.position.set(o.x, o.y, o.z);
   scene.add(mesh);
+  if (o.kind === 'bullet' || o.kind === 'ball') flashLight(o.x, o.y, o.z, 0xffc070, o.kind === 'ball' ? 40 : 15, 0.08, 8);
   const p: Proj = { vy: 0, g: 0, r: 0.4, life: 2, homing: null, pierce: 0, hit: new Set(), ground: -5, knock: 0, stun: 0, ships: false, bounce: 0, ...o, mesh };
   projs.push(p);
   return p;
@@ -411,9 +412,11 @@ export function updateUnits(dt: number, t: number) {
       u.deadT += dt;
       u.anim.speed = 0; u.anim.action = null;
       animate(u.rig, u.anim, dt, t);
-      if (u.team === 1 && u.deadT > 2.2) {
-        u.rig.root.position.y -= dt * 1.2;
-        if (u.deadT > 4) { removeUnit(u); }
+      if (u.team === 1 && u.deadT > 0.9) {
+        // burn away
+        if (!u.ai.dis) u.ai.dis = dissolve(u.rig);
+        u.ai.dis.value = Math.min(1, (u.deadT - 0.9) / 1.1);
+        if (u.deadT > 2.1) removeUnit(u);
       }
       continue;
     }

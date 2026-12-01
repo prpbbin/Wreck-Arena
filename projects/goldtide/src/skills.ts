@@ -1,7 +1,7 @@
 // The crew: the player-controlled character on land and on decks, swapping between crew members,
 // and every ability of all six (on land, and a sea version used from the ship).
 import * as THREE from 'three';
-import { scene, shake, cam, GEO, toon, CAM_FWD_FLAT, CAM_RIGHT_FLAT } from './gfx';
+import { scene, shake, cam, GEO, mat, CAM_FWD_FLAT, CAM_RIGHT_FLAT } from './gfx';
 import { PAL } from './palette';
 import { crewById } from './data';
 import { G, activeCrew, crewMax, type CrewState } from './state';
@@ -375,7 +375,7 @@ const tentacles: { g: THREE.Group; t: number; y: number }[] = [];
 function tentacle(x: number, y: number, z: number, dmg: number, team: number) {
   const g = new THREE.Group();
   for (let i = 0; i < 5; i++) {
-    const m = new THREE.Mesh(GEO.sphere, toon(i % 2 ? 0x8a3ae0 : 0xb86aff));
+    const m = new THREE.Mesh(GEO.sphere, mat(i % 2 ? 0x8a3ae0 : 0xb86aff));
     m.position.y = i * 0.9; m.scale.setScalar(0.8 - i * 0.12);
     g.add(m);
   }

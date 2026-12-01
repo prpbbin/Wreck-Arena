@@ -2,7 +2,7 @@
 // spheres and capsules: a real joint hierarchy (hips -> torso -> head, shoulder -> elbow -> hand,
 // thigh -> knee -> foot) that is posed every frame by code (sine waves and easing, no animation files).
 import * as THREE from 'three';
-import { GEO, toon, outline, blobShadow, mesh, flat } from './gfx';
+import { GEO, mat, outline, mesh, flat, glow } from './gfx';
 import { PAL } from './palette';
 
 export type HairStyle = 'spiky' | 'messy' | 'bald' | 'long' | 'bun' | 'mohawk' | 'slick' | 'fins' | 'wild';
@@ -22,6 +22,7 @@ export interface Look {
   extras?: Extra[]; extraColor?: number;
   weapon?: Weapon; weaponColor?: number;
   scale?: number;
+  eyeGlow?: number;                       // glowing eyes (bosses, the drowned)
 }
 
 export interface Pose {
@@ -43,7 +44,7 @@ export interface Rig {
   shL: THREE.Object3D; elL: THREE.Object3D; handL: THREE.Object3D;
   shR: THREE.Object3D; elR: THREE.Object3D; handR: THREE.Object3D;
   thL: THREE.Object3D; knL: THREE.Object3D; thR: THREE.Object3D; knR: THREE.Object3D;
-  shadow: THREE.Mesh; weapon: THREE.Object3D | null;
+  weapon: THREE.Object3D | null;
   legLen: number; height: number;
   cur: Pose; phase: number;
   meshes: THREE.Mesh[]; mats: THREE.Material[]; flashed: boolean;
@@ -60,13 +61,14 @@ export interface Anim {
   carry?: boolean;
 }
 
-const white = new THREE.MeshBasicMaterial({ color: 0xffffff });
+const white = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.05, 1.0, 0.95) });
 
 function part(parent: THREE.Object3D, geo: THREE.BufferGeometry, color: number, x: number, y: number, z: number,
   sx: number, sy: number, sz: number, ol = true, list?: THREE.Mesh[]) {
-  const m = mesh(geo, toon(color), x, y, z, sx, sy, sz);
+  const m = mesh(geo, mat(color, { rough: 0.75 }), x, y, z, sx, sy, sz);
+  m.castShadow = true; m.receiveShadow = true;
   parent.add(m);
-  if (ol) outline(m, 0.045);
+  if (ol) outline(m, 0.028);
   list?.push(m);
   return m;
 }
@@ -110,7 +112,7 @@ export function createCharacter(L: Look): Rig {
   const hr = 0.42;
   P(head, GEO.sphere, L.skin, 0, hr * 0.92, 0, hr, hr * 0.95, hr * 0.92);
   // face: only eyes and brows
-  const eyeMat = flat(PAL.eye);
+  const eyeMat = L.eyeGlow ? glow(L.eyeGlow, 6) : flat(PAL.eye);
   for (const s of [-1, 1]) {
     const e = mesh(GEO.sphereLo, eyeMat, s * 0.14, hr * 0.98, hr * 0.82, 0.06, 0.1, 0.04);
     head.add(e);
@@ -159,13 +161,9 @@ export function createCharacter(L: Look): Rig {
 
   const weapon = makeWeapon(L, B.hand, A.hand, P);
 
-  const shadow = blobShadow(0.55 * w * S, 0.45 * w * S);
-  shadow.position.y = 0.04;
-  root.add(shadow);
-
   const rig: Rig = {
     root, body, hips, torso, head, shL: A.sh, elL: A.el, handL: A.hand, shR: B.sh, elR: B.el, handR: B.hand,
-    thL: LL.th, knL: LL.kn, thR: RL.th, knR: RL.kn, shadow, weapon, legLen, height: (legLen + torsoLen + hr * 2) * S,
+    thL: LL.th, knL: LL.kn, thR: RL.th, knR: RL.kn, weapon, legLen, height: (legLen + torsoLen + hr * 2) * S,
     cur: { ...ZERO }, phase: Math.random() * 6, meshes, mats: meshes.map(m => m.material as THREE.Material), flashed: false,
   };
   applyPose(rig, rig.cur);
@@ -487,7 +485,6 @@ export function animate(r: Rig, a: Anim, dt: number, time: number) {
   r.body.rotation.x += (koGoal - r.body.rotation.x) * (1 - Math.exp(-dt * 8));
   r.body.position.y = a.ko ? 0.35 : 0;
   r.body.position.y -= a.swim * r.height * 0.85;
-  r.shadow.visible = a.swim < 0.5;
 
   // hit flash: everything white for a moment
   const fl = a.hurt > 0.12;
@@ -495,4 +492,35 @@ export function animate(r: Rig, a: Anim, dt: number, time: number) {
     r.flashed = fl;
     r.meshes.forEach((m, i) => (m.material = fl ? white : r.mats[i]));
   }
+}
+
+// Death: the body burns away in noisy patches with a glowing edge. Returns the progress uniform (0..1).
+export function dissolve(r: Rig) {
+  const u = { value: 0 };
+  const done = new Map<THREE.Material, THREE.Material>();
+  r.meshes.forEach((m, i) => {
+    const src = r.mats[i];
+    let d = done.get(src);
+    if (!d) {
+      d = src.clone();
+      d.onBeforeCompile = sh => {
+        sh.uniforms.uDis = u;
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPD;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPD = position;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+          uniform float uDis; varying vec3 vPD;
+          float dhash(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }`)
+          .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+          float dn = dhash(floor(vPD * 7.0));
+          if (dn < uDis) discard;`)
+          .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (dn < uDis + 0.1) totalEmissiveRadiance += vec3(4.0, 1.4, 0.3);');
+      };
+      d.customProgramCacheKey = () => 'dissolve1';
+      done.set(src, d);
+    }
+    m.material = d;
+    r.mats[i] = d;
+    m.children.forEach(c => { if (c.name === 'outline') c.visible = false; });
+  });
+  return u;
 }

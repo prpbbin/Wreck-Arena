@@ -1,8 +1,8 @@
 // GOLDTIDE: boot, the game modes (on land, at sea, boarding a deck) and the frame loop.
 import * as THREE from 'three';
-import { initGfx, cam, updateCamera, render, scene, vcToon, CAM_FWD_FLAT } from './gfx';
-import { buildWorld, updateWorld, islands, type Island } from './world';
-import { initFx, updateFx, updateCoins, clearFx, floatText } from './fx';
+import { initGfx, cam, updateCamera, render, scene, vcMat, CAM_FWD_FLAT, autoQuality, setMood, watchFps, type Quality } from './gfx';
+import { buildWorld, updateWorld, islands, nearestIsland, type Island } from './world';
+import { initFx, updateFx, updateCoins, clearFx, floatText, ambient, fxFire } from './fx';
 import { updateSlices, clearSlices } from './slice';
 import { initInput, input, take } from './input';
 import { G, newGame, load, save, setCloud, hasAnySave, crewMax, activeCrew, rank } from './state';
@@ -88,7 +88,7 @@ function updateDeck() {
     deckDone = true;
     const s = deckShip;
     const p = toWorld(s, 0, 0);
-    deckChest = new THREE.Mesh(SHAPES.chest(), vcToon);
+    deckChest = new THREE.Mesh(SHAPES.chest(), vcMat);
     deckChest.position.set(p.x, s.obj.position.y + s.deckY, p.z);
     deckChest.rotation.y = s.a;
     scene.add(deckChest);
@@ -152,11 +152,12 @@ function frame(now: number) {
     updateTraffic(dt);
   } else if (!ui.paused) step(dt);
 
+  atmosphere(dt);
   updateSlices(dt);
   updateFx(dt);
   updateCamera(dt);
   updateWorld(t, cam.target.x, cam.target.z, cam.viewH);
-  render(t);
+  render(t, dt);
   updateHUD(dt);
   requestAnimationFrame(frame);
 }
@@ -235,6 +236,26 @@ function step(dt: number) {
   if (saveT > 30) { saveT = 0; save(); }
 }
 
+// light mood, floating motes and embers from the place around the camera
+const MOOD_OF: Record<string, string> = { ashjaw: 'volcano', bones: 'volcano', hollowtide: 'drowned', gallows: 'drowned', kettle: 'swamp', crownhold: 'royal' };
+let moodT = 0;
+function atmosphere(dt: number) {
+  const x = cam.target.x, z = cam.target.z;
+  moodT -= dt;
+  const near = nearestIsland(x, z);
+  if (moodT <= 0) {
+    moodT = 0.5;
+    const R = Math.hypot(x, z);
+    setMood(R > 690 ? 'storm' : near.d < 70 ? (MOOD_OF[near.island.def.id] ?? 'tropic') : 'tropic');
+  }
+  const kind = near.d < 40 && MOOD_OF[near.island.def.id] === 'volcano' ? 'volcano' : G.mode === 'sea' ? 'sea' : 'land';
+  ambient(dt, x, z, kind, cam.viewH);
+  if (near.d < cam.viewH) for (const f of near.island.fires) {
+    if (Math.abs(f.x - x) < cam.viewH && Math.abs(f.z - z) < cam.viewH && Math.random() < dt * 8) fxFire(f.x, f.y + 0.6, f.z);
+  }
+  if (G.mode !== 'title') watchFps(dt, q => toast('Graphics set to ' + q.toUpperCase() + ' to keep the game smooth.'));
+}
+
 // ---------- boot ----------
 
 async function boot() {
@@ -250,7 +271,7 @@ async function boot() {
       else openPanel('pause');
     });
   }
-  initGfx(canvas);
+  initGfx(canvas, SET.quality === 'auto' ? autoQuality() : SET.quality);
   buildWorld();
   initFx();
   initShips();

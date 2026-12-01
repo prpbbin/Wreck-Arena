@@ -2,7 +2,7 @@
 // voices use the phone's English speech synthesis, with English and Russian subtitles on screen.
 import type { Line } from './data';
 
-export const SET = { vol: 0.8, music: 0.5, voice: true, subs: true, shake: true };
+export const SET = { vol: 0.8, music: 0.5, voice: true, subs: true, shake: true, quality: 'auto' as 'auto' | 'low' | 'medium' | 'high' };
 
 let ctx: AudioContext | null = null, master: GainNode, sfxBus: GainNode, musBus: GainNode, noiseBuf: AudioBuffer;
 

@@ -1,7 +1,7 @@
 // Interface over the canvas: HUD (crew, gold, ledger rank, wanted level, minimap, boss bar), the action
 // buttons, and the panels (tavern, bank, shipyard, crew, ledger, map, settings, title, ending).
 import * as THREE from 'three';
-import { renderer } from './gfx';
+import { renderer, setQuality, autoQuality, quality, lastFps } from './gfx';
 import { createCharacter, animate } from './character';
 import { CREW, ISLANDS, FACTIONS, LEDGER, crewById, bossById, TAVERN_LINES, WORLD_R } from './data';
 import { G, crewMax, rank, ledgerRows, worth, SHIP_HP, SHIP_COST, SKILL_COST, save, recruit } from './state';
@@ -30,20 +30,25 @@ export function makePortraits() {
   for (const d of CREW) {
     const r = createCharacter({ ...d.look, weapon: 'none' });
     animate(r, { speed: 0, action: null, actT: 0, hurt: 0, ko: false, swim: 0 }, 0.016, 0);
-    r.shadow.visible = false;
     sc.add(r.root); r.root.updateMatrixWorld(true);
     const hp = new THREE.Vector3(); r.head.getWorldPosition(hp);
     const s = d.look.scale ?? 1;
     cam.position.set(hp.x + 0.6 * s, hp.y + 0.8 * s, hp.z + 3.2 * s); cam.lookAt(hp.x, hp.y + 0.45 * s, hp.z);
-    renderer.setRenderTarget(rt); renderer.setClearColor(d.color, 1); renderer.clear(); renderer.render(sc, cam);
+    renderer.setRenderTarget(rt); renderer.setClearColor(new THREE.Color(d.color).convertSRGBToLinear(), 1); renderer.clear(); renderer.render(sc, cam);
     renderer.readRenderTargetPixels(rt, 0, 0, S, S, px);
     const img = g.createImageData(S, S);
     for (let y = 0; y < S; y++) img.data.set(px.subarray((S - 1 - y) * S * 4, (S - y) * S * 4), y * S * 4);
+    // the target holds linear light; convert to sRGB for the <img>
+    for (let i = 0; i < img.data.length; i += 4) for (let k = 0; k < 3; k++) {
+      const lin = img.data[i + k] / 255;
+      img.data[i + k] = Math.round(255 * (lin <= 0.0031308 ? lin * 12.92 : 1.055 * Math.pow(lin, 1 / 2.4) - 0.055));
+    }
     g.putImageData(img, 0, 0);
     portraits[d.id] = c.toDataURL();
     sc.remove(r.root);
   }
   renderer.setRenderTarget(null);
+  renderer.setClearColor(0x000000, 1);
   rt.dispose();
 }
 
@@ -315,6 +320,8 @@ function render(name: string, tab?: string) {
         <div class="set">Voices<div class="tog ${SET.voice ? 'on' : ''}" data-act="tog:voice"></div></div>
         <div class="set">Subtitles<div class="tog ${SET.subs ? 'on' : ''}" data-act="tog:subs"></div></div>
         <div class="set">Screen shake<div class="tog ${SET.shake ? 'on' : ''}" data-act="tog:shake"></div></div>
+        <div class="set">Graphics<div class="seg">${(['auto', 'low', 'medium', 'high'] as const).map(q => `<button class="${SET.quality === q ? 'on' : ''}" data-act="q:${q}">${q}</button>`).join('')}</div></div>
+        <div class="sub small">Now: ${quality} · ${Math.round(lastFps)} fps</div>
         <div class="sub small">Keyboard: WASD move, J or Space attack, K skill, L ultimate, E action, Q swap crew, M map, Esc pause.</div>
         <div class="btns">${btn('Done', G.mode === 'title' ? 'close' : 'pause', 'main')}</div></div>`;
       break;
@@ -389,6 +396,11 @@ function act(a: string) {
       G.gold -= cost; G.ship.lv[i] = lv + 1;
       if (i === 0) G.ship.hp = SHIP_HP[lv + 1];
       applyPlayerShip(); sfx.level(); return render('shipyard');
+    }
+    case 'q': {
+      SET.quality = x as typeof SET.quality; saveSettings();
+      setQuality(SET.quality === 'auto' ? autoQuality() : SET.quality);
+      return render('settings');
     }
     case 'tog': {
       const key = x as 'voice' | 'subs' | 'shake';
