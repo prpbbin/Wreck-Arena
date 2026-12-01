@@ -2,7 +2,7 @@
 // health, lines of their own, and a share of their fortune when they fall. Also Vex's duel.
 import * as THREE from 'three';
 import { bossById, crewById, FACTIONS, type BossDef, type Line } from './data';
-import { makeUnit, hooks, startAction, moveUnit, damage, inCircle, shoot, explode, later, spawnEnemy, units, faceTo, type Unit, groundAt } from './combat';
+import { makeUnit, hooks, startAction, moveUnit, damage, inCircle, shoot, explode, later, spawnEnemy, units, faceTo, type Unit, groundAt, inDanger } from './combat';
 import { warn, ring, burst, blade, fxSplash, fxBoom, fxMagic } from './fx';
 import { sfx, say, sayOne } from './audio';
 import { PAL } from './palette';
@@ -82,6 +82,13 @@ function aoe(u: Unit, x: number, z: number, r: number, dmg: number, delay: numbe
 import { stealGold } from './combat';
 function stealFrom(pct: number, v: Unit) { stealGold(pct, v); }
 
+// aim where the player will be: bosses read your movement
+function leadAngle(u: Unit, speed: number) {
+  const P = hooks.player();
+  if (!P) return u.face;
+  const t = dist(u.x, u.z, P.x, P.z) / speed;
+  return Math.atan2(P.x + (P.mvx ?? 0) * t * 0.8 - u.x, P.z + (P.mvz ?? 0) * t * 0.8 - u.z);
+}
 function bullet(u: Unit, a: number, speed: number, dmg: number, kind = 'bullet', steal = 0) {
   shoot({ kind, x: u.x + Math.sin(a) * 1.2, y: u.y + 1.6, z: u.z + Math.cos(a) * 1.2, vx: Math.sin(a) * speed, vz: Math.cos(a) * speed, dmg, team: 1, life: 1.6, r: 0.5, steal });
 }
@@ -118,6 +125,30 @@ hooks.bossAI = (u: Unit, dt: number) => {
   const fast = ai.phase === 3 ? 0.6 : ai.phase === 2 ? 0.8 : 1;
   if (!u.act) faceTo(u, P.x, P.z, dt, 4);
   ai.t -= dt;
+  // read the player: standing still, keeping away, hugging close
+  const moving = Math.hypot(P.mvx ?? 0, P.mvz ?? 0) > 0.8;
+  ai.still = moving ? 0 : (ai.still ?? 0) + dt;
+  ai.far = d > 13 ? (ai.far ?? 0) + dt : 0;
+  ai.near = d < 4 ? (ai.near ?? 0) + dt : 0;
+  ai.dodgeCd = (ai.dodgeCd ?? 0) - dt;
+  // a boss sees a Far Rend coming and rolls out of the line
+  const dz = !u.act && !ai.dash ? inDanger(u) : null;
+  if (dz && ai.dodgeCd <= 0 && u.bossId !== 'bellman') {
+    ai.dodgeCd = ai.phase > 1 ? 2.2 : 3.5;
+    let ax = dz.kind === 'line' ? -dz.dz : u.x - dz.x, az = dz.kind === 'line' ? dz.dx : u.z - dz.z;
+    if (dz.kind === 'line' && (u.x - dz.x) * ax + (u.z - dz.z) * az < 0) { ax = -ax; az = -az; }
+    const l = Math.hypot(ax, az) || 1;
+    u.face = Math.atan2(ax / l, az / l);
+    ai.dash = 0.32; ai.dashSpeed = 20; ai.dashDmg = 0; ai.dashHit = true; u.act = 'dash'; u.actT = 0; u.actDur = 0.32; u.inv = 0.3;
+    burst(u.x, u.y + 0.3, u.z, 0xd8c8a0, 10, { speed: 4, up: 2, size: 0.3, life: 0.5 });
+    if (Math.random() < 0.5 && u.bossId !== 'vexduel') say(['Too slow!', 'Слишком медленно!'], speaker(bossById(u.bossId!)), { gap: 6 });
+    return;
+  }
+  // standing still is punished
+  if (ai.still > 1.8 && !u.act && ai.t > 0.4) {
+    ai.still = 0;
+    aoe(u, P.x, P.z, 2.6, 18, 0.7, 0xffffff, u.bossId === 'cinder' ? 'fire' : u.bossId === 'coin' ? 'gold' : 'boom');
+  }
   if (u.act || ai.dash) {
     if (ai.dash) {
       ai.dash -= dt;
@@ -137,6 +168,7 @@ hooks.bossAI = (u: Unit, dt: number) => {
   if (ai.t > 0) return;
   ai.n++;
   bossTalk(u);
+  ai.prefer = ai.far > 3 ? 'close' : ai.near > 3 ? 'push' : '';
   const a = Math.atan2(P.x - u.x, P.z - u.z);
   const dash = (dmg: number, speed: number, dur: number, trail = false) => {
     warn(P.x, P.y, P.z, 2, 0.5, 0xffffff);
@@ -146,15 +178,15 @@ hooks.bossAI = (u: Unit, dt: number) => {
 
   switch (u.bossId) {
     case 'rook': {
-      const pat = ai.phase === 2 && ai.n % 4 === 0 ? 'gulls' : pick(['snipe', 'spread', 'dash', 'snipe']);
+      const pat = ai.phase === 2 && ai.n % 4 === 0 ? 'gulls' : ai.prefer === 'push' ? 'dash' : P.hidden ? 'gulls' : pick(['snipe', 'spread', 'dash', 'snipe']);
       if (pat === 'snipe') {
         startAction(u, 'aim', 1.2, 0.85, () => {
-          sfx.shot(); bullet(u, Math.atan2(P.x - u.x, P.z - u.z), 50, 30);
+          sfx.shot(); bullet(u, leadAngle(u, 50), 50, 30);
         });
         blade(u.x, u.y + 1.6, u.z, Math.sin(a), Math.cos(a), 30, 0.2, 0.9, 0xff2020);
         ai.t = 1.8 * fast;
       } else if (pat === 'spread') {
-        startAction(u, 'aim', 0.7, 0.6, () => { sfx.shot(); for (let i = -2; i <= 2; i++) bullet(u, a + i * 0.16, 26, 12); });
+        startAction(u, 'aim', 0.7, 0.6, () => { sfx.shot(); const la = leadAngle(u, 26); for (let i = -2; i <= 2; i++) bullet(u, la + i * 0.16, 26, 12); });
         ai.t = 1.6 * fast;
       } else if (pat === 'dash') { dash(22, 22, 0.45); ai.t = 2 * fast; }
       else {
@@ -165,7 +197,7 @@ hooks.bossAI = (u: Unit, dt: number) => {
       break;
     }
     case 'cinder': {
-      const pat = ai.phase === 2 && ai.n % 3 === 0 ? 'meteor' : pick(['pillars', 'dash', 'ringwave']);
+      const pat = ai.phase === 2 && ai.n % 3 === 0 ? 'meteor' : ai.prefer === 'close' ? 'dash' : ai.prefer === 'push' ? 'ringwave' : pick(['pillars', 'dash', 'ringwave']);
       if (pat === 'pillars') {
         startAction(u, 'cast', 0.9, 0.4);
         const n = ai.phase === 2 ? 7 : 4;
@@ -183,7 +215,7 @@ hooks.bossAI = (u: Unit, dt: number) => {
       break;
     }
     case 'bellman': {
-      const pat = ai.n % 5 === 0 ? 'summon' : ai.phase === 2 && ai.n % 3 === 0 ? 'tide' : pick(['toll', 'slam', 'toll']);
+      const pat = ai.n % 5 === 0 ? 'summon' : ai.phase === 2 && ai.n % 3 === 0 ? 'tide' : ai.prefer === 'close' ? 'tide' : ai.prefer === 'push' ? 'toll' : pick(['toll', 'slam', 'toll']);
       if (pat === 'toll') {
         startAction(u, 'ring', 1.0, 0.6, () => {
           for (let i = 0; i < (ai.phase === 2 ? 4 : 3); i++) later(i * 0.55, () => { wave(u.x, u.z, u.y, 18, 1.6, 18, 0xd8c070); sfx.bell(); shake(0.3); });
@@ -208,7 +240,7 @@ hooks.bossAI = (u: Unit, dt: number) => {
       break;
     }
     case 'coin': {
-      const pat = ai.phase === 2 && ai.n % 4 === 0 ? 'jackpot' : pick(['fan', 'spikes', 'rain']);
+      const pat = ai.phase === 2 && ai.n % 4 === 0 ? 'jackpot' : ai.prefer === 'close' ? 'spikes' : ai.prefer === 'push' ? 'jackpot' : pick(['fan', 'spikes', 'rain']);
       if (pat === 'fan') {
         startAction(u, 'slash', 0.6, 0.55, () => { sfx.coin(); for (let i = -4; i <= 4; i++) bullet(u, a + i * 0.13, 20, 10, 'coin', 0.01); });
         ai.t = 1.5 * fast;
@@ -229,7 +261,7 @@ hooks.bossAI = (u: Unit, dt: number) => {
     }
     case 'orsino': {
       const pats = ai.phase === 1 ? ['cannon', 'blade', 'cannon', 'call'] : ['cannon', 'blade', 'treasury', 'shock', 'call'];
-      const pat = pats[ai.n % pats.length];
+      const pat = ai.prefer === 'close' ? 'blade' : ai.prefer === 'push' && ai.phase > 1 ? 'shock' : pats[ai.n % pats.length];
       if (pat === 'cannon') {
         startAction(u, 'heavy', 1.2, 0.3);
         for (let i = 0; i < 3; i++) later(0.3 + i * 0.3, () => {
@@ -257,7 +289,7 @@ hooks.bossAI = (u: Unit, dt: number) => {
       const pat = pick(['burst', 'burst', 'roll', 'ricochet']);
       if (pat === 'burst') {
         startAction(u, 'shoot2', 0.8, 0.1);
-        for (let i = 0; i < 4; i++) later(0.1 + i * 0.15, () => { sfx.shot(); bullet(u, Math.atan2(P.x - u.x, P.z - u.z) + rand(-0.08, 0.08), 34, 8); });
+        for (let i = 0; i < 4; i++) later(0.1 + i * 0.15, () => { sfx.shot(); bullet(u, leadAngle(u, 34) + rand(-0.06, 0.06), 34, 8); });
         ai.t = 1.4;
       } else if (pat === 'roll') {
         u.face = a + (Math.random() < 0.5 ? 1.5 : -1.5);

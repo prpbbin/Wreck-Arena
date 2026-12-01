@@ -85,7 +85,7 @@ export const CREW: CrewDef[] = [
   {
     id: 'kai', name: 'Kai Mori', title: 'The Render', role: 'Air cutter', color: 0xff4a4a,
     look: { skin: PAL.skin1, shirt: 0xf6f2ea, pants: 0x22222e, shoes: 0x111118, hair: 0x15151f, hairStyle: 'spiky',
-      extras: ['sash'], extraColor: 0xe0303a, browTilt: 0.35, weapon: 'blade' },
+      extras: ['sash'], extraColor: 0xe0303a, browTilt: 0.35, weapon: 'blade', iris: 0xc81a2a },
     hp: 120, speed: 9,
     skills: [
       { name: 'Touch Cut', cd: 0.42, desc: 'Flat hand like a knife. Cuts what it touches: enemies, crates, doors, trees.',
@@ -112,7 +112,7 @@ export const CREW: CrewDef[] = [
   {
     id: 'gill', name: 'Gill Marrow', title: 'The Amphibian', role: 'Water fighter', color: 0x3fc7b0,
     look: { skin: PAL.fishSkin, shirt: 0xffa63a, pants: 0x2a3a5a, shoes: PAL.fishSkin, hair: 0x1d8a7a, hairStyle: 'fins',
-      extras: ['gills'], browTilt: 0.1 },
+      extras: ['gills'], browTilt: 0.1, iris: 0xd8b020 },
     hp: 150, speed: 8.5,
     skills: [
       { name: 'Webbed Strike', cd: 0.38, desc: 'Fast punches with webbed hands. The third hit pushes enemies back.',
@@ -139,7 +139,7 @@ export const CREW: CrewDef[] = [
   {
     id: 'dora', name: 'Dora Vance', title: 'Boomstick', role: 'Bombardier', color: 0xff8a2a,
     look: { skin: PAL.skin2, shirt: 0xff8a2a, pants: 0x3a2a22, shoes: 0x2a1a12, hair: 0xd8361a, hairStyle: 'bun',
-      hat: 'goggles', extras: ['coat'], extraColor: 0x6a3a1a, weapon: 'cannon', browTilt: 0.3 },
+      hat: 'goggles', extras: ['coat'], extraColor: 0x6a3a1a, weapon: 'cannon', browTilt: 0.3, iris: 0x3aa04a },
     hp: 110, speed: 8,
     skills: [
       { name: 'Hand Cannon', cd: 0.75, desc: 'A heavy shot that explodes on hit.', levels: ['Small blast', 'Bigger blast', 'Shot breaks walls and boats'] },
@@ -162,7 +162,7 @@ export const CREW: CrewDef[] = [
   {
     id: 'vex', name: 'Vex Calloway', title: 'Two-Shot', role: 'Gunslinger', color: 0x3a8aff,
     look: { skin: PAL.skin3, shirt: 0xf4efe6, pants: 0x2a2a3a, shoes: 0x3a2214, hair: 0x2a1a12, hairStyle: 'long',
-      hat: 'tricorn', hatColor: 0x2a2a44, extras: ['coat'], extraColor: 0x2a5ad0, weapon: 'pistols', browTilt: 0.15 },
+      hat: 'tricorn', hatColor: 0x2a2a44, extras: ['coat'], extraColor: 0x2a5ad0, weapon: 'pistols', browTilt: 0.15, iris: 0x2a6ae0 },
     hp: 105, speed: 9.5,
     skills: [
       { name: 'Twin Pistols', cd: 0.22, desc: 'Fast shots from two pistols, aimed at the nearest enemy.', levels: ['Quick shots', 'Faster', 'Piercing bullets'] },
@@ -185,7 +185,7 @@ export const CREW: CrewDef[] = [
   {
     id: 'brine', name: 'Mama Brine', title: 'Sea Witch', role: 'Witch and healer', color: 0xb86aff,
     look: { skin: 0xc8e0b0, shirt: 0x5a2a7a, pants: 0x3a1a4a, shoes: 0x2a1a2a, hair: 0x7ad06a, hairStyle: 'wild',
-      extras: ['shawl', 'skirt', 'belly'], extraColor: 0x8a3ae0, weapon: 'staff', weaponColor: 0x6affd0, width: 1.15, browTilt: -0.1 },
+      extras: ['shawl', 'skirt', 'belly'], extraColor: 0x8a3ae0, weapon: 'staff', weaponColor: 0x6affd0, width: 1.15, browTilt: -0.1, iris: 0x9a3ae0 },
     hp: 115, speed: 7.5,
     skills: [
       { name: 'Hex Bolt', cd: 0.5, desc: 'A green bolt that finds its target.', levels: ['One bolt', 'Stronger bolt', 'Two bolts'] },
@@ -208,7 +208,7 @@ export const CREW: CrewDef[] = [
   {
     id: 'bo', name: 'Bo Tusk', title: 'The Anchor', role: 'Brawler', color: 0x9a9aa8,
     look: { skin: PAL.skin4, shirt: 0xe8e2d4, pants: 0x3a4a6a, shoes: 0x1a1a1a, hair: 0x2a1a12, hairStyle: 'bald',
-      extras: ['beard', 'belly'], height: 1.15, width: 1.3, weapon: 'anchor', browTilt: 0.4, scale: 1.15 },
+      extras: ['beard', 'belly'], height: 1.15, width: 1.3, weapon: 'anchor', browTilt: 0.4, scale: 1.15, iris: 0x6a4a2a },
     hp: 210, speed: 7,
     skills: [
       { name: 'Anchor Swing', cd: 0.7, desc: 'A wide heavy swing. Knocks enemies far.', levels: ['Wide swing', 'Harder', 'Breaks props and boats'] },

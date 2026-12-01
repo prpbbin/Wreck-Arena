@@ -22,6 +22,7 @@ export interface Look {
   extras?: Extra[]; extraColor?: number;
   weapon?: Weapon; weaponColor?: number;
   scale?: number;
+  iris?: number;
   eyeGlow?: number;                       // glowing eyes (bosses, the drowned)
 }
 
@@ -59,6 +60,7 @@ export interface Anim {
   ko: boolean;
   swim: number;             // 0..1 sunk into water/ground (diving)
   carry?: boolean;
+  sneak?: boolean;          // crouched, hiding
 }
 
 const white = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.05, 1.0, 0.95) });
@@ -90,6 +92,8 @@ export function createCharacter(L: Look): Rig {
 
   const hips = new THREE.Object3D(); hips.position.y = legLen; body.add(hips);
   P(hips, GEO.sphere, L.pants, 0, 0.02, 0, tw * 0.5, 0.2, 0.26);
+  P(hips, GEO.cyl, 0x3a2414, 0, 0.12, 0, tw * 0.52, 0.09, 0.28, false);
+  P(hips, GEO.box, PAL.gold, 0, 0.12, 0.27, 0.12, 0.09, 0.04, false);
 
   const torso = new THREE.Object3D(); torso.position.y = 0.04; hips.add(torso);
   P(torso, GEO.capsule, L.shirt, 0, torsoLen * 0.48, 0, tw, torsoLen * 0.48, ex.has('belly') ? 0.62 : 0.42);
@@ -114,8 +118,12 @@ export function createCharacter(L: Look): Rig {
   // face: only eyes and brows
   const eyeMat = L.eyeGlow ? glow(L.eyeGlow, 6) : flat(PAL.eye);
   for (const s of [-1, 1]) {
-    const e = mesh(GEO.sphereLo, eyeMat, s * 0.14, hr * 0.98, hr * 0.82, 0.06, 0.1, 0.04);
-    head.add(e);
+    if (L.eyeGlow) head.add(mesh(GEO.sphereLo, eyeMat, s * 0.15, hr * 0.98, hr * 0.84, 0.08, 0.11, 0.04));
+    else {
+      head.add(mesh(GEO.sphereLo, flat(0xd8d8d8), s * 0.155, hr * 0.97, hr * 0.8, 0.1, 0.13, 0.05));
+      head.add(mesh(GEO.sphereLo, flat(L.iris ?? 0x2a1a12), s * 0.15, hr * 0.95, hr * 0.84, 0.065, 0.1, 0.04));
+      head.add(mesh(GEO.sphereLo, flat(0xe0e0e0), s * 0.13, hr * 1.02, hr * 0.875, 0.022, 0.026, 0.012));
+    }
     if (!ex.has('eyepatch') || s > 0) {
       const b = mesh(GEO.box, flat(L.brows ?? PAL.black), s * 0.15, hr * 1.25, hr * 0.8, 0.16, 0.04, 0.04);
       b.rotation.z = -s * (L.browTilt ?? 0.25);
@@ -142,7 +150,8 @@ export function createCharacter(L: Look): Rig {
     const el = new THREE.Object3D(); el.position.y = -armLen; sh.add(el);
     P(el, GEO.capsule, L.skin, 0, -armLen * 0.45, 0, 0.2, armLen * 0.45, 0.2);
     const hand = new THREE.Object3D(); hand.position.y = -armLen * 0.95; el.add(hand);
-    P(hand, GEO.sphere, L.skin, 0, -0.06, 0, 0.17, 0.17, 0.17);
+    P(hand, GEO.sphere, L.skin, 0, -0.07, 0, 0.16, 0.18, 0.15);
+    P(hand, GEO.capsule, L.skin, s * -0.1, -0.02, 0.09, 0.08, 0.07, 0.08, false).rotation.z = s * 0.6;
     return { sh, el, hand };
   };
   const A = mkArm(1), B = mkArm(-1);   // A = left (+x), B = right (-x)
@@ -155,6 +164,8 @@ export function createCharacter(L: Look): Rig {
     const kn = new THREE.Object3D(); kn.position.y = -seg; th.add(kn);
     P(kn, GEO.capsule, L.pants, 0, -seg * 0.45, 0, 0.23, seg * 0.5, 0.23);
     P(kn, GEO.sphere, L.shoes, 0, -seg * 0.92, 0.07, 0.17, 0.12, 0.27);
+    P(kn, GEO.cyl, L.shoes, 0, -seg * 0.72, 0, 0.15, 0.3, 0.15, false);
+    P(kn, GEO.cyl, 0x4a3020, 0, -seg * 0.56, 0, 0.165, 0.06, 0.165, false);
     return { th, kn };
   };
   const LL = mkLeg(1), RL = mkLeg(-1);
@@ -473,6 +484,7 @@ export function animate(r: Rig, a: Anim, dt: number, time: number) {
     Object.assign(target, ZERO);
     target.lSw = 2.6; target.rSw = 2.6; target.lOut = 0.6; target.rOut = 0.6;
   }
+  if (a.sneak) { target.crouch += 0.45; target.lean += 0.35; target.lKnee += 0.6; target.rKnee += 0.6; target.lLeg += 0.3; target.rLeg += 0.3; }
   if (a.carry) { target.rSw = 2.6; target.lSw = 2.6; target.rEl = 0.4; target.lEl = 0.4; }
 
   // smooth toward the target pose; fast so actions feel snappy
@@ -495,7 +507,7 @@ export function animate(r: Rig, a: Anim, dt: number, time: number) {
 }
 
 // Death: the body burns away in noisy patches with a glowing edge. Returns the progress uniform (0..1).
-export function dissolve(r: Rig) {
+export function dissolve(r: { meshes: THREE.Mesh[]; mats: THREE.Material[] }) {
   const u = { value: 0 };
   const done = new Map<THREE.Material, THREE.Material>();
   r.meshes.forEach((m, i) => {

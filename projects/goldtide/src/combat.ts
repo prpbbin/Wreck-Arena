@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { scene, cam, shake, mat, GEO, flat, toScreen, flashLight, glow } from './gfx';
 import { createCharacter, animate, dissolve, type Rig, type Anim, type Look } from './character';
+import { createBeast, animateBeast, BEASTS, type Beast, type BeastKind } from './creature';
 import { ENEMIES, FACTIONS, GRUNT_LINES, type EnemyDef, type FactionId } from './data';
 import { type Island, type Prop, type Camp, propsNear, PROP_TOUGH } from './world';
 import { cutObject } from './slice';
@@ -14,7 +15,7 @@ import { pick, rand, dist, angDiff, turnTo, segDist, clamp } from './util';
 import type { Ship } from './ships';
 
 export interface Unit {
-  id: number; rig: Rig; anim: Anim;
+  id: number; rig: Rig | Beast; anim: Anim; beast?: BeastKind;
   x: number; y: number; z: number; vx: number; vz: number; face: number;
   r: number; hp: number; max: number; team: 0 | 1 | 2;
   kind: 'crew' | 'grunt' | 'elite' | 'boss' | 'npc';
@@ -25,6 +26,7 @@ export interface Unit {
   home: { x: number; z: number; r: number } | null; camp?: Camp; island: Island | null; ship?: Ship | null;
   name?: string; job?: string; tag?: HTMLDivElement; bar?: HTMLDivElement; gold: number;
   ai: Record<string, any>; slow: number; alert: boolean; added: boolean;
+  hidden?: boolean; mvx?: number; mvz?: number; px?: number; pz?: number;   // hiding in a bush; measured velocity
 }
 
 let nextId = 1;
@@ -38,6 +40,7 @@ export const hooks = {
   onPropCut: (_p: Prop) => {},
   onCrewHurt: (_dmg: number) => {},
   bossAI: (_u: Unit, _dt: number) => {},
+  beastAI: (_u: Unit, _dt: number) => 0 as number,
   shipsInLine: (_x: number, _z: number, _dx: number, _dz: number, _len: number, _w: number, _team: number): Ship[] => [],
   shipsInCircle: (_x: number, _z: number, _r: number, _team: number): Ship[] => [],
   damageShip: (_s: Ship, _d: number, _x: number, _z: number) => {},
@@ -46,12 +49,12 @@ export const hooks = {
 
 const tagLayer = () => document.getElementById('tags')!;
 
-export function makeUnit(o: { look: Look; x: number; z: number; team: 0 | 1 | 2; kind: Unit['kind']; hp: number; speed: number; dmg?: number;
+export function makeUnit(o: { look?: Look; beast?: BeastKind; beastScale?: number; x: number; z: number; team: 0 | 1 | 2; kind: Unit['kind']; hp: number; speed: number; dmg?: number;
   faction?: FactionId; def?: EnemyDef; name?: string; island: Island | null; ship?: Ship | null; r?: number; gold?: number }): Unit {
-  const rig = createCharacter(o.look);
+  const rig = o.beast ? createBeast(o.beast, o.beastScale ?? 1) : createCharacter(o.look!);
   const u: Unit = {
-    id: nextId++, rig, anim: { speed: 0, action: null, actT: 0, hurt: 0, ko: false, swim: 0 },
-    x: o.x, y: 1, z: o.z, vx: 0, vz: 0, face: Math.random() * 6.28, r: o.r ?? 0.6 * (o.look.width ?? 1) * (o.look.scale ?? 1),
+    id: nextId++, rig, anim: { speed: 0, action: null, actT: 0, hurt: 0, ko: false, swim: 0 }, beast: o.beast,
+    x: o.x, y: 1, z: o.z, vx: 0, vz: 0, face: Math.random() * 6.28, r: o.r ?? (o.beast ? BEASTS[o.beast].r * (o.beastScale ?? 1) : 0.6 * (o.look!.width ?? 1) * (o.look!.scale ?? 1)),
     hp: o.hp, max: o.hp, team: o.team, kind: o.kind, def: o.def, faction: o.faction ?? 'none', speed: o.speed, dmg: o.dmg ?? 10,
     cd: rand(0.5, 1.5), act: null, actT: 0, actDur: 1, hitAt: 0.5, actHit: false,
     stun: 0, inv: 0, dead: false, deadT: 0, home: null, island: o.island, ship: o.ship ?? null,
@@ -159,6 +162,12 @@ export interface HitOpts { knock?: number; stun?: number; fromX?: number; fromZ?
 
 export function damage(u: Unit, dmg: number, o: HitOpts = {}) {
   if (u.dead || u.inv > 0 || u.team === 2) return false;
+  const plr = hooks.player();
+  if (u.team === 1 && plr && (plr.ai.ambushT ?? 0) > 0) { dmg *= 2; o.crit = true; floatText(new THREE.Vector3(u.x, u.y + u.rig.height + 1.2, u.z), 'AMBUSH!', 'big'); plr.ai.ambushT = 0.15; }
+  // the crab's shell blocks hits from the front
+  if (u.beast === 'crab' && o.fromX !== undefined && Math.abs(angDiff(u.face, Math.atan2(o.fromX - u.x, (o.fromZ ?? u.z) - u.z))) < 0.9) {
+    dmg *= 0.3; floatText(new THREE.Vector3(u.x, u.y + 2.5, u.z), 'BLOCKED', 'steal');
+  }
   dmg = Math.max(1, Math.round(dmg));
   u.hp -= dmg;
   u.anim.hurt = 0.25;
@@ -170,7 +179,8 @@ export function damage(u: Unit, dmg: number, o: HitOpts = {}) {
   } else {
     sfx.hit(); fxHit(u.x, u.y + 1.2, u.z);
     floatText(p, String(dmg), o.crit ? 'crit' : '');
-    u.alert = true;
+    const pl = hooks.player();
+    if (pl && u.kind !== 'boss') { u.ai.lk = { x: pl.x, z: pl.z }; u.ai.lost = 0; if (!u.alert) { u.alert = true; u.ai.state = 'fight'; } noise(u.x, u.z, 12, pl.x, pl.z); }
   }
   if (o.knock && u.kind !== 'boss') {
     const dx = u.x - (o.fromX ?? u.x), dz = u.z - (o.fromZ ?? u.z), d = Math.hypot(dx, dz) || 1;
@@ -299,6 +309,7 @@ export function shoot(o: Partial<Proj> & { x: number; y: number; z: number; vx: 
   if (o.kind === 'coin') mesh.scale.set(s, 0.06, s); else if (o.kind === 'barrel') mesh.scale.set(0.45, 0.9, 0.45); else mesh.scale.setScalar(s);
   mesh.position.set(o.x, o.y, o.z);
   scene.add(mesh);
+  if (o.team === 0 && o.kind === 'bullet') { const pl = hooks.player(); if (pl) noise(o.x, o.z, 18, pl.x, pl.z); }
   if (o.kind === 'bullet' || o.kind === 'ball') flashLight(o.x, o.y, o.z, 0xffc070, o.kind === 'ball' ? 40 : 15, 0.08, 8);
   const p: Proj = { vy: 0, g: 0, r: 0.4, life: 2, homing: null, pierce: 0, hit: new Set(), ground: -5, knock: 0, stun: 0, ships: false, bounce: 0, ...o, mesh };
   projs.push(p);
@@ -373,6 +384,7 @@ export function clearProjs() { for (let i = projs.length - 1; i >= 0; i--) endPr
 // explosion: damages units of the other team, breaks props, hurts ships
 export function explode(x: number, y: number, z: number, r: number, dmg: number, team: number, o: { breaks?: boolean; ships?: boolean; stun?: number; knock?: number } = {}) {
   fxBoom(x, y + 0.3, z, Math.max(0.7, r / 3));
+  if (team === 0) { const pl = hooks.player(); noise(x, z, 22, pl?.x ?? x, pl?.z ?? z); }
   sfx.boom(); shake(Math.min(0.7, r / 8));
   for (const u of inCircle(x, z, r, team)) damage(u, dmg, { knock: o.knock ?? 8, fromX: x, fromZ: z, stun: o.stun });
   if (o.breaks) for (const p of propsInCircle(x, z, r * 0.7)) if (propTough(p) < 2) breakProp(p);
@@ -385,6 +397,11 @@ export function stealGold(pct: number, u: Unit) {
   G.gold -= n;
   floatText(new THREE.Vector3(u.x, u.y + 3, u.z), '-' + n + ' gold', 'steal');
   sfx.coin();
+}
+
+function animRig(u: Unit, dt: number, t: number) {
+  if ((u.rig as Beast).isBeast) animateBeast(u.rig as Beast, u.anim, dt, t);
+  else animate(u.rig as Rig, u.anim, dt, t);
 }
 
 // ---------- delayed effects (paused together with the game) ----------
@@ -404,6 +421,11 @@ const scr = { x: 0, y: 0 };
 
 export function updateUnits(dt: number, t: number) {
   const pl = hooks.player();
+  for (let i = dangers.length - 1; i >= 0; i--) { dangers[i].t -= dt; if (dangers[i].t <= 0) dangers.splice(i, 1); }
+  for (const u of units) {
+    if (dt > 0 && u.px !== undefined) { u.mvx = (u.x - u.px) / dt; u.mvz = (u.z - u.pz!) / dt; }
+    u.px = u.x; u.pz = u.z;
+  }
   for (const u of units) {
     const udt = dt * u.slow;
     u.inv = Math.max(0, u.inv - dt);
@@ -411,7 +433,7 @@ export function updateUnits(dt: number, t: number) {
     if (u.dead) {
       u.deadT += dt;
       u.anim.speed = 0; u.anim.action = null;
-      animate(u.rig, u.anim, dt, t);
+      animRig(u, dt, t);
       if (u.team === 1 && u.deadT > 0.9) {
         // burn away
         if (!u.ai.dis) u.ai.dis = dissolve(u.rig);
@@ -431,6 +453,7 @@ export function updateUnits(dt: number, t: number) {
     let mv = 0;
     if (u.team === 1 && u.stun <= 0) {
       if (u.kind === 'boss') hooks.bossAI(u, udt);
+      else if (u.beast) mv = hooks.beastAI(u, udt);
       else mv = u.def ? enemyAI(u, udt, pl) : u.anim.speed;
     } else if (u.team === 2) mv = npcAI(u, udt);
     else mv = Math.hypot(u.vx, u.vz) > 0.1 ? 0 : 0;
@@ -442,7 +465,7 @@ export function updateUnits(dt: number, t: number) {
     }
     if (u.team !== 0) u.anim.speed = mv;
     u.anim.action = u.act; u.anim.actT = u.actT;
-    animate(u.rig, u.anim, udt, t);
+    animRig(u, udt, t);
     u.rig.root.position.set(u.x, u.y, u.z);
     u.rig.root.rotation.y = u.face;
   }
@@ -476,71 +499,229 @@ export function updateUnits(dt: number, t: number) {
   }
 }
 
-// ---------- AI for normal enemies ----------
+// ---------- what enemies know: danger zones, noises, sight ----------
+
+// Areas about to be hit (a Far Rend wind-up, a falling barrel...). Smart enemies step out of them.
+export interface Danger { kind: 'line' | 'circle'; x: number; z: number; dx: number; dz: number; len: number; r: number; t: number; team: number; }
+export const dangers: Danger[] = [];
+export function addDanger(d: Omit<Danger, 'dx' | 'dz' | 'len'> & Partial<Danger>) { dangers.push({ dx: 0, dz: 1, len: 0, ...d }); }
+export function inDanger(u: Unit) {
+  for (const d of dangers) {
+    if (d.team === u.team) continue;
+    if (d.kind === 'circle' && dist(u.x, u.z, d.x, d.z) < d.r + u.r) return d;
+    if (d.kind === 'line' && segDist(u.x, u.z, d.x, d.z, d.x + d.dx * d.len, d.z + d.dz * d.len).d < d.r + u.r) return d;
+  }
+  return null;
+}
+// a loud sound: enemies around turn to look where it came from
+export function noise(x: number, z: number, r: number, fromX = x, fromZ = z) {
+  for (const u of units) {
+    if (u.team !== 1 || u.dead || u.kind === 'boss') continue;
+    if (dist(u.x, u.z, x, z) > r) continue;
+    u.ai.lk = { x: fromX, z: fromZ }; u.ai.heard = time;
+    if (!u.alert) { u.ai.state = 'search'; u.ai.searchT = 6; }
+  }
+}
+const isNightNow = () => G.clock < 5.5 || G.clock > 20;
+// can this enemy see the player? Sight is a cone in front, shorter at night; bushes hide you.
+export function sees(u: Unit, pl: Unit) {
+  const d = dist(u.x, u.z, pl.x, pl.z);
+  if (pl.hidden) return d < 2.2 || (u.alert && d < 3.5);
+  const range = (isNightNow() ? 11 : 17) * (u.alert ? 1.4 : 1);
+  if (d > range) return false;
+  if (d < 4.5) return true;                       // too close not to notice (hearing)
+  const ang = Math.abs(angDiff(u.face, Math.atan2(pl.x - u.x, pl.z - u.z)));
+  return ang < (u.alert ? 1.8 : 1.15);            // ~130 degrees calm, wider once alarmed
+}
 
 function faceTo(u: Unit, x: number, z: number, dt: number, rate = 10) {
   u.face = turnTo(u.face, Math.atan2(x - u.x, z - u.z), rate * dt);
 }
 
+function alarm(u: Unit, pl: Unit) {
+  u.alert = true; u.ai.state = 'fight';
+  if (Math.random() < 0.35) say(pick(GRUNT_LINES), { name: FACTIONS[u.faction].name, pitch: 0.8 + Math.random() * 0.4, rate: 1.1 }, { gap: 6 });
+  // shout to friends nearby; they come running a moment later
+  later(0.4, () => {
+    for (const v of units) if (v !== u && v.team === 1 && !v.dead && !v.alert && v.kind !== 'boss' && dist(u.x, u.z, v.x, v.z) < 16) {
+      v.ai.lk = { x: pl.x, z: pl.z }; v.alert = true; v.ai.state = 'fight';
+    }
+  });
+}
+
+// melee fighters share "attack tokens": three may attack at once, the rest circle and wait their turn
+function meleeSlots(pl: Unit) {
+  return units.filter(v => v.team === 1 && !v.dead && v.alert && v.def && (v.def.kind === 'cutlass' || v.def.kind === 'officer' || v.def.kind === 'brute') && v.ship === pl.ship)
+    .sort((a, b) => dist(a.x, a.z, pl.x, pl.z) - dist(b.x, b.z, pl.x, pl.z));
+}
+
 function enemyAI(u: Unit, dt: number, pl: Unit | null): number {
-  const d = u.def!;
+  const d = u.def!, ai = u.ai;
   u.cd -= dt;
-  const tgt = pl && !pl.dead && pl.inv < 5 && pl.ship === u.ship && (u.ship || pl.island === u.island) && pl.anim.swim < 0.5 ? pl : null;
+  ai.dodgeCd = (ai.dodgeCd ?? rand(0, 1)) - dt;
+  if (ai.buffT) ai.buffT -= dt;
+  const tgt = pl && !pl.dead && pl.ship === u.ship && (u.ship || pl.island === u.island) && pl.anim.swim < 0.5 ? pl : null;
   const td = tgt ? dist(u.x, u.z, tgt.x, tgt.z) : 1e9;
-  if (tgt && !u.alert && td < 17) {
-    u.alert = true;
-    if (Math.random() < 0.3) say(pick(GRUNT_LINES), { name: FACTIONS[u.faction].name, pitch: 0.8 + Math.random() * 0.4, rate: 1.1 }, { gap: 6 });
+  const see = !!tgt && sees(u, tgt);
+  if (see) { ai.lk = { x: tgt.x, z: tgt.z }; ai.lost = 0; if (!u.alert) alarm(u, tgt); }
+  else if (u.alert) ai.lost = (ai.lost ?? 0) + dt;
+
+  const fwd = (s: number) => moveUnit(u, Math.sin(u.face) * s * dt, Math.cos(u.face) * s * dt);
+  const goTo = (x: number, z: number, s: number) => {
+    const a = Math.atan2(x - u.x, z - u.z);
+    moveUnit(u, Math.sin(a) * s * dt, Math.cos(a) * s * dt);
+  };
+
+  // dodge: step sideways out of a telegraphed attack. Officers and gunners are the best at it.
+  const skill = d.kind === 'officer' ? 0.85 : d.kind === 'musket' ? 0.6 : d.kind === 'brute' ? 0.15 : 0.45;
+  const dz = u.alert ? inDanger(u) : null;
+  if (dz && ai.dodgeCd <= 0 && !u.act) {
+    ai.dodgeCd = 2.2;
+    if (Math.random() < skill * (u.kind === 'elite' ? 1.2 : 1)) {
+      let ax: number, az: number;
+      if (dz.kind === 'line') { ax = -dz.dz; az = dz.dx; const side = (u.x - dz.x) * ax + (u.z - dz.z) * az; if (side < 0) { ax = -ax; az = -az; } }
+      else { ax = u.x - dz.x; az = u.z - dz.z; const l = Math.hypot(ax, az) || 1; ax /= l; az /= l; }
+      u.vx += ax * 16; u.vz += az * 16;
+      burst(u.x, u.y + 0.2, u.z, 0xd8c8a0, 6, { speed: 3, up: 2, size: 0.25, life: 0.4 });
+      return 1;
+    }
   }
   if (u.act) return 0;
-  // leash: do not chase across the whole island
-  if (u.home && dist(u.x, u.z, u.home.x, u.home.z) > u.home.r + 22) { u.alert = false; }
-  if (!u.alert || !tgt) {
-    if (u.home && dist(u.x, u.z, u.home.x, u.home.z) > 4) {
-      faceTo(u, u.home.x, u.home.z, dt);
-      moveUnit(u, Math.sin(u.face) * u.speed * 0.5 * dt, Math.cos(u.face) * u.speed * 0.5 * dt);
-      return 0.5;
+
+  // badly hurt: fall back to friends, drink a little rum (heals once), then come back
+  if (u.alert && u.hp < u.max * 0.3 && !ai.healed && d.kind !== 'brute') {
+    ai.state = 'retreat';
+    const friend = units.find(v => v !== u && v.team === 1 && !v.dead && v.alert && dist(v.x, v.z, u.x, u.z) < 20);
+    const ax = friend ? friend.x : u.x * 2 - (tgt?.x ?? u.x), az = friend ? friend.z : u.z * 2 - (tgt?.z ?? u.z);
+    if (td > 9 || (ai.retreatT = (ai.retreatT ?? 0) + dt) > 3) {
+      ai.healed = true; u.hp = Math.min(u.max, u.hp + u.max * 0.3);
+      startAction(u, 'cheer', 0.8, 0.5);
+      burst(u.x, u.y + 2, u.z, PAL.heal, 8, { speed: 1.5, up: 2, size: 0.2, life: 0.6, g: -2, glow: 2 });
+      return 0;
+    }
+    faceTo(u, ax, az, dt, 8);
+    goTo(ax, az, u.speed * 1.1);
+    return 1;
+  }
+
+  // leash: they do not chase you across the whole island
+  if (u.home && dist(u.x, u.z, u.home.x, u.home.z) > u.home.r + 24) { u.alert = false; ai.state = 'home'; }
+
+  if (!u.alert || !tgt || (ai.lost ?? 0) > 1.2) {
+    // lost sight: go where you were last seen, look around, then give up
+    if (ai.lk && (u.alert || ai.state === 'search')) {
+      const dl = dist(u.x, u.z, ai.lk.x, ai.lk.z);
+      if (dl > 1.5) { faceTo(u, ai.lk.x, ai.lk.z, dt, 6); fwd(u.speed * 0.75); return 0.75; }
+      ai.searchT = (ai.searchT ?? 5) - dt;
+      u.face += Math.sin(time * 2 + u.id) * dt * 2.5;
+      if (ai.searchT <= 0) { ai.lk = null; u.alert = false; ai.state = 'home'; ai.searchT = 5; ai.lost = 0; }
+      return 0;
+    }
+    // calm: walk a little patrol around the post
+    if (u.home) {
+      if (!ai.wp || dist(u.x, u.z, ai.wp.x, ai.wp.z) < 1.2 || (ai.wpT = (ai.wpT ?? 0) - dt) < 0) {
+        const a = Math.random() * 6.28, r = Math.random() * Math.min(10, u.home.r * 0.5);
+        ai.wp = { x: u.home.x + Math.cos(a) * r, z: u.home.z + Math.sin(a) * r }; ai.wpT = rand(4, 9);
+      }
+      if (ai.pause > 0) { ai.pause -= dt; return 0; }
+      faceTo(u, ai.wp.x, ai.wp.z, dt, 4);
+      fwd(u.speed * 0.35);
+      if (Math.random() < dt * 0.3) ai.pause = rand(1, 3);
+      return 0.35;
     }
     return 0;
   }
+
+  // in a fight: lead moving targets, surround, keep distance by role
+  const leadT = d.kind === 'musket' ? td / 30 : d.kind === 'bomber' ? 0.9 : 0;
+  const px = tgt.x + (tgt.mvx ?? 0) * leadT, pz = tgt.z + (tgt.mvz ?? 0) * leadT;
   faceTo(u, tgt.x, tgt.z, dt);
-  const fwd = (s: number) => { moveUnit(u, Math.sin(u.face) * s * dt, Math.cos(u.face) * s * dt); };
-  const strafe = (s: number) => { moveUnit(u, Math.cos(u.face) * s * dt, -Math.sin(u.face) * s * dt); };
+  const dmgMul = ai.buffT > 0 ? 1.3 : 1;
 
   switch (d.kind) {
     case 'cutlass': case 'officer': case 'brute': {
-      if (td > d.range + 0.4) { fwd(u.speed); return 1; }
-      if (u.cd <= 0) {
-        u.cd = d.cd * rand(0.8, 1.3);
-        const heavy = d.kind === 'brute';
-        startAction(u, heavy ? 'overhead' : Math.random() < 0.5 ? 'slash' : 'slash2', heavy ? 1.0 : 0.6, heavy ? 0.5 : 0.5, () => {
-          sfx.swing();
-          for (const v of inArc(u.x, u.z, u.face, d.range + 0.6, 1.0, u.team)) damage(v, u.dmg, { knock: heavy ? 10 : 4, fromX: u.x, fromZ: u.z });
-          if (heavy) { ring(u.x + Math.sin(u.face) * 2, u.z + Math.cos(u.face) * 2, u.y, 3, 0.3, 0xffffff); shake(0.2); }
+      const order = meleeSlots(tgt), idx = order.indexOf(u), n = order.length;
+      const myTurn = idx >= 0 && idx < 3;
+      // officers rally the others now and then
+      if (d.kind === 'officer' && (ai.rallyCd = (ai.rallyCd ?? 3) - dt) <= 0) {
+        ai.rallyCd = 9;
+        startAction(u, 'cheer', 0.7, 0.4, () => {
+          say(['Surround them! Cut them down!', 'Окружай! Руби!'], { name: FACTIONS[u.faction].name + ' officer', pitch: 0.75, rate: 1.1 }, { gap: 8 });
+          for (const v of units) if (v.team === 1 && !v.dead && dist(v.x, v.z, u.x, u.z) < 14) { v.ai.buffT = 5; burst(v.x, v.y + 2.5, v.z, 0xff5a3a, 3, { speed: 1, up: 2, size: 0.2, life: 0.5, glow: 2 }); }
         });
-      } else if (d.kind === 'officer') strafe(Math.sin(u.id + time) * 3);
-      return 0;
+        return 0;
+      }
+      // brutes charge from mid range (warned by a line on the ground)
+      if (d.kind === 'brute' && td > 5 && td < 11 && (ai.chargeCd = (ai.chargeCd ?? 2) - dt) <= 0) {
+        ai.chargeCd = 6;
+        const a = Math.atan2(tgt.x - u.x, tgt.z - u.z);
+        u.face = a;
+        for (let i = 1; i <= 5; i++) warn(u.x + Math.sin(a) * i * 2.2, u.y, u.z + Math.cos(a) * i * 2.2, 1.2, 0.6);
+        startAction(u, 'overhead', 0.6, 0.99, () => {
+          u.vx = Math.sin(a) * 26; u.vz = Math.cos(a) * 26;
+          later(0.15, () => { for (const v of inCircle(u.x, u.z, 2.4, u.team)) damage(v, u.dmg * 1.4, { knock: 14, fromX: u.x, fromZ: u.z }); shake(0.3); });
+        });
+        return 0;
+      }
+      if (myTurn) {
+        // spread around the target instead of stacking up in one spot
+        const base = Math.atan2(u.x - tgt.x, u.z - tgt.z);
+        const slotA = n > 1 ? base + (idx - (Math.min(n, 3) - 1) / 2) * 0.9 : base;
+        const want = d.range * 0.85;
+        const sx = tgt.x + Math.sin(slotA) * want, sz = tgt.z + Math.cos(slotA) * want;
+        if (td > d.range + 0.3) { goTo(sx, sz, u.speed); return 1; }
+        if (u.cd <= 0) {
+          u.cd = d.cd * rand(0.8, 1.25);
+          const heavy = d.kind === 'brute';
+          // sometimes a feint: wind up, stop, attack a beat later
+          const feint = d.kind === 'officer' && Math.random() < 0.25;
+          startAction(u, heavy ? 'overhead' : Math.random() < 0.5 ? 'slash' : 'slash2', (heavy ? 1.0 : 0.6) + (feint ? 0.3 : 0), heavy ? 0.5 : feint ? 0.7 : 0.5, () => {
+            sfx.swing();
+            for (const v of inArc(u.x, u.z, u.face, d.range + 0.6, 1.0, u.team)) damage(v, u.dmg * dmgMul, { knock: heavy ? 10 : 4, fromX: u.x, fromZ: u.z });
+            if (heavy) { ring(u.x + Math.sin(u.face) * 2, u.z + Math.cos(u.face) * 2, u.y, 3, 0.3, 0xffffff); shake(0.2); }
+          });
+        } else moveUnit(u, Math.cos(u.face) * Math.sin(time * 1.3 + u.id) * 2.5 * dt, -Math.sin(u.face) * Math.sin(time * 1.3 + u.id) * 2.5 * dt);
+        return 0.2;
+      }
+      // waiting: circle at a safe distance, ready to step in
+      const ang = Math.atan2(u.x - tgt.x, u.z - tgt.z) + dt * 0.6 * (u.id % 2 ? 1 : -1);
+      goTo(tgt.x + Math.sin(ang) * 5.5, tgt.z + Math.cos(ang) * 5.5, u.speed * 0.6);
+      return 0.6;
     }
     case 'musket': {
-      if (td > d.range) { fwd(u.speed); return 1; }
-      if (td < 7) { fwd(-u.speed * 0.8); return 0.8; }
-      if (u.cd <= 0) {
-        u.cd = d.cd * rand(0.9, 1.4);
-        startAction(u, 'aim', 1.0, 0.8, () => {
-          sfx.shot();
-          const a = u.face + rand(-0.06, 0.06);
-          shoot({ kind: 'bullet', x: u.x + Math.sin(a), y: u.y + 1.4, z: u.z + Math.cos(a), vx: Math.sin(a) * 30, vz: Math.cos(a) * 30, dmg: u.dmg, team: u.team, life: 1 });
-          fxSmoke(u.x + Math.sin(a) * 1.8, u.y + 1.4, u.z + Math.cos(a) * 1.8, 3, 0.5);
-        });
-      } else strafe(Math.sin(u.id * 3 + time * 0.7) * 2.5);
-      return 0.4;
-    }
-    case 'bomber': {
-      if (td > d.range) { fwd(u.speed); return 1; }
-      if (td < 6) { fwd(-u.speed); return 1; }
+      // keep a good range, and move to the side so the crew is not in the line of fire
+      if (td < 5 && u.cd <= 0) {
+        u.cd = 1.2;
+        startAction(u, 'slash', 0.5, 0.5, () => { for (const v of inArc(u.x, u.z, u.face, 2.5, 1, u.team)) damage(v, u.dmg * 0.6, { knock: 9, fromX: u.x, fromZ: u.z }); });
+        return 0;
+      }
+      if (td > d.range) { goTo(tgt.x, tgt.z, u.speed); return 1; }
+      if (td < 8) { goTo(u.x * 2 - tgt.x, u.z * 2 - tgt.z, u.speed * 0.9); return 0.9; }
       if (u.cd <= 0) {
         u.cd = d.cd * rand(0.9, 1.3);
-        const tx = tgt.x + tgt.vx * 0.3, tz = tgt.z + tgt.vz * 0.3;
-        lob(u, tx, tz, 0.9, 'bomb', (x, y, z) => explode(x, y, z, 2.6, u.dmg, u.team, { ships: false }));
+        startAction(u, 'aim', 1.0, 0.8, () => {
+          sfx.shot();
+          // aim where the target will be when the bullet arrives
+          const a = Math.atan2(px - u.x, pz - u.z) + rand(-0.04, 0.04);
+          shoot({ kind: 'bullet', x: u.x + Math.sin(a), y: u.y + 1.4, z: u.z + Math.cos(a), vx: Math.sin(a) * 30, vz: Math.cos(a) * 30, dmg: u.dmg * dmgMul, team: u.team, life: 1 });
+          fxSmoke(u.x + Math.sin(a) * 1.8, u.y + 1.4, u.z + Math.cos(a) * 1.8, 3, 0.5);
+        });
+        return 0;
+      }
+      const side = (u.id % 2 ? 1 : -1);
+      const fa = Math.atan2(u.x - tgt.x, u.z - tgt.z) + side * 0.5 * dt * 2;
+      goTo(tgt.x + Math.sin(fa) * 11, tgt.z + Math.cos(fa) * 11, u.speed * 0.5);
+      return 0.5;
+    }
+    case 'bomber': {
+      if (td > d.range) { goTo(tgt.x, tgt.z, u.speed); return 1; }
+      if (td < 6) { goTo(u.x * 2 - tgt.x, u.z * 2 - tgt.z, u.speed); return 1; }
+      if (u.cd <= 0) {
+        // do not blow up your own friends
+        const friendly = units.some(v => v !== u && v.team === 1 && !v.dead && dist(v.x, v.z, px, pz) < 3);
+        if (friendly) { u.cd = 0.5; return 0; }
+        u.cd = d.cd * rand(0.9, 1.3);
+        lob(u, px, pz, 0.9, 'bomb', (x, y, z) => explode(x, y, z, 2.6, u.dmg * dmgMul, u.team, { ships: false }));
       }
       return 0;
     }

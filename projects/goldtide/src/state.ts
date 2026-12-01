@@ -24,9 +24,14 @@ export const G = {
   flags: {} as Record<string, number | boolean | string>,
   maps: [] as { island: string; x: number; z: number; value: number }[],   // treasure maps
   playTime: 0,
+  clock: 9, day: 1,                  // time of day in hours, and the day number
   ended: false,
   seed: 1,
 };
+
+// one full day lasts 12 real minutes
+export const DAY_SECONDS = 720;
+export const isNight = () => G.clock < 5.5 || G.clock > 20;
 
 export const SHIP_HP = [0, 320, 520, 800, 1200];
 export const SHIP_CANNONS = [0, 2, 3, 4, 5];
@@ -62,7 +67,7 @@ export function newGame() {
     mode: 'land', gold: 120, bank: 0, crew: [], active: 0, ship: { hp: SHIP_HP[1], lv: [1, 1, 1] }, heat: 0, heatT: 0,
     fallen: [], jobs: [], jobsT: -999, lastHub: 'gilly',
     stats: { kills: 0, cuts: 0, ships: 0, heists: 0, bounties: 0, contracts: 0, earned: 0, time: 0 },
-    flags: {}, maps: [], playTime: 0, ended: false, seed: (Math.random() * 1e9) | 0,
+    flags: {}, maps: [], playTime: 0, clock: 9, day: 1, ended: false, seed: (Math.random() * 1e9) | 0,
   });
   recruit('kai'); recruit('gill');
 }
@@ -77,7 +82,7 @@ function snapshot() {
   return {
     v: 1, gold: G.gold, bank: G.bank, crew: G.crew.map(c => ({ id: c.id, hp: c.hp, lv: c.lv, ko: c.ko })), active: G.active,
     ship: G.ship, heat: G.heat, fallen: G.fallen, jobs: G.jobs, lastHub: G.lastHub, stats: G.stats, flags: G.flags,
-    maps: G.maps, playTime: G.playTime, ended: G.ended, seed: G.seed, at: Date.now(),
+    maps: G.maps, playTime: G.playTime, clock: G.clock, day: G.day, ended: G.ended, seed: G.seed, at: Date.now(),
   };
 }
 export function save() {
@@ -90,7 +95,7 @@ function apply(s: any) {
   Object.assign(G, {
     gold: s.gold, bank: s.bank, active: 0, ship: s.ship, heat: s.heat || 0, fallen: s.fallen || [], jobs: s.jobs || [],
     jobsT: -999, lastHub: s.lastHub || 'gilly', stats: s.stats, flags: s.flags || {}, maps: s.maps || [],
-    playTime: s.playTime || 0, ended: !!s.ended, seed: s.seed || 1,
+    playTime: s.playTime || 0, clock: s.clock ?? 9, day: s.day ?? 1, ended: !!s.ended, seed: s.seed || 1,
   });
   G.crew = (s.crew as any[]).filter(c => CREW.some(d => d.id === c.id)).map(c => ({ id: c.id, hp: c.hp, lv: c.lv, cd: [0, 0, 0], ko: false }));
   for (const c of G.crew) c.hp = Math.max(c.hp, crewMax(c) * 0.5);

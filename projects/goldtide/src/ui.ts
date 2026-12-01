@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { renderer, setQuality, autoQuality, quality, lastFps } from './gfx';
 import { createCharacter, animate } from './character';
 import { CREW, ISLANDS, FACTIONS, LEDGER, crewById, bossById, TAVERN_LINES, WORLD_R } from './data';
-import { G, crewMax, rank, ledgerRows, worth, SHIP_HP, SHIP_COST, SKILL_COST, save, recruit } from './state';
+import { G, crewMax, rank, ledgerRows, worth, SHIP_HP, SHIP_COST, SKILL_COST, save, recruit, isNight } from './state';
 import { islands } from './world';
 import { ships, player as pship, applyPlayerShip } from './ships';
 import { P, swapTo, cdMax, crewSay } from './skills';
@@ -101,10 +101,14 @@ export function updateHUD(dt: number) {
   $('bA').dataset.t = G.mode === 'sea' ? 'FIRE' : 'ATK';
 
   $('gold').textContent = fmt(G.gold);
+  const hh = Math.floor(G.clock), mm = Math.floor((G.clock - hh) * 60 / 10) * 10;
+  $('clock').textContent = `Day ${G.day} · ${hh % 12 || 12}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'AM' : 'PM'}`;
+  $('clock').classList.toggle('night', isNight());
   $('bankv').textContent = G.bank ? 'bank ' + fmt(G.bank) : '';
   $('rank').textContent = '#' + rank();
   $('stars').innerHTML = Array.from({ length: 5 }, (_, i) => `<i class="${i < Math.floor(G.heat) ? 'on' : ''}"></i>`).join('');
   $('obj').textContent = objective();
+  $('hiddenTag').classList.toggle('hide', !(P && P.hidden));
 
   // ship hp at sea
   const atSea = G.mode === 'sea';
@@ -285,7 +289,7 @@ function render(name: string, tab?: string) {
           <div class="sub small rumor">"${rumor()}"</div>`;
       } else {
         const ko = G.crew.filter(c => c.ko).length, bribe = Math.ceil(G.heat) * 900;
-        body = `<div class="sub">Rest heals the whole crew and wakes up those knocked out.</div>${btn('Rest · free', 'rest', 'main')}
+        body = `<div class="sub">Rest heals the whole crew and wakes up those knocked out. Sleep also skips the night until morning.</div>${btn('Rest · free', 'rest', 'main')}${btn(isNight() ? 'Sleep until morning · 50' : 'Sleep until next morning · 50', 'sleep', isNight() ? 'main' : '', G.gold < 50)}
           <div class="sub">Wanted level: ${Math.floor(G.heat)} / 5. Pay the harbor master to forget your face.</div>${btn('Bribe · ' + fmt(bribe), 'bribe', '', G.heat < 1 || G.gold < bribe)}
           ${btn('Training', 'training', 'main')}`;
         void ko;
@@ -369,6 +373,18 @@ function act(a: string) {
       for (const c of G.crew) { c.ko = false; c.hp = crewMax(c); }
       if (P) { P.hp = P.max; P.dead = false; P.anim.ko = false; }
       sfx.heal(); toast('The crew is rested.'); return render('tavern', 'rest');
+    case 'sleep': {
+      if (G.gold < 50) return sfx.deny();
+      G.gold -= 50;
+      if (G.clock > 7) G.day++;
+      G.clock = 7;
+      for (const c of G.crew) { c.ko = false; c.hp = crewMax(c); }
+      if (P) { P.hp = P.max; P.dead = false; P.anim.ko = false; }
+      sfx.heal();
+      const f = document.getElementById('fade')!;
+      f.classList.add('on'); setTimeout(() => f.classList.remove('on'), 900);
+      toast(`Good morning. Day ${G.day}.`); return render('tavern', 'rest');
+    }
     case 'bribe': {
       const b = Math.ceil(G.heat) * 900;
       if (G.gold < b) return sfx.deny();

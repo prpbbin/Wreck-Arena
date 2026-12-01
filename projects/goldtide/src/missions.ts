@@ -6,6 +6,8 @@ import { G, recruit, rank, worth, crewMax, type Job } from './state';
 import { units, hooks, spawnEnemy, makeUnit, removeUnit, clearUnits, time, type Unit, enemyLook } from './combat';
 import { islands, type Island, type Prop, SHAPES } from './world';
 import { spawnBoss, bossDefeated, activeBoss, clearBoss } from './bosses';
+import { spawnBeast, beastDied, nightBonus } from './beasts';
+import { BEASTS, type BeastKind } from './creature';
 import { ships, player as pship, spawnTrader, spawnPatrol, spawnHunter, spawnTreasure, type Ship, shipEvents } from './ships';
 import { P, crewSay } from './skills';
 import { dropCoins, floatText, fxMagic, ring, burst } from './fx';
@@ -104,6 +106,7 @@ export function enterIsland(is: Island) {
   here = is;
   if (is.def.hub) G.lastHub = is.def.id;
   for (const c of is.camps) c.active = false;
+  for (const dn of is.dens) dn.active = false;
   // recruit candidates waiting at their spots
   for (const s of is.spots) {
     if (s.kind !== 'recruit' || G.crew.some(c => c.id === s.id)) continue;
@@ -136,7 +139,7 @@ export function leaveIsland() {
   islandUnits.length = 0;
   for (const m of xMarks) scene.remove(m);
   xMarks.length = 0;
-  if (here) for (const c of here.camps) c.active = false;
+  if (here) { for (const c of here.camps) c.active = false; for (const dn of here.dens) dn.active = false; }
   clearBoss();
   here = null;
 }
@@ -189,6 +192,25 @@ export function updateIsland(dt: number) {
     }
   }
   for (const u of units) if (u.ai.vip && !u.dead) vipAI(u, dt);
+  // beasts come out of their dens when you get close
+  for (const dn of is.dens) {
+    if (dn.active || (dn.cleared && G.playTime - dn.cleared < 200)) continue;
+    if (dist(P.x, P.z, dn.x, dn.z) > 38) continue;
+    dn.active = true;
+    const def = BEASTS[dn.kind as BeastKind];
+    const night = dn.kind === 'wolf' || dn.kind === 'hound' ? nightBonus() : 0;
+    const n = randi(def.group[0], def.group[1]) + night;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * 6.28, x = dn.x + Math.cos(a) * 3, z = dn.z + Math.sin(a) * 3;
+      if (is.groundY(x, z) === null) continue;
+      const b = spawnBeast(dn.kind as BeastKind, x, z, is, lvl);
+      b.ai.den = dn.id;
+    }
+  }
+  for (const dn of is.dens) {
+    if (!dn.active || units.some(u => u.ai.den === dn.id && !u.dead)) continue;
+    dn.active = false; dn.cleared = G.playTime;
+  }
   // camp cleared?
   for (const c of is.camps) {
     if (!c.active) continue;
@@ -241,6 +263,7 @@ function vipAI(u: Unit, dt: number) {
 // ---------- kills and props ----------
 
 hooks.onKill = (u: Unit) => {
+  if (u.beast) beastDied(u);
   if (u.job) {
     const j = G.jobs.find(j => j.id === u.job);
     if (j && !j.done) payJob(j, u);

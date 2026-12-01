@@ -7,8 +7,9 @@ import { crewById } from './data';
 import { G, activeCrew, crewMax, type CrewState } from './state';
 import {
   units, makeUnit, removeUnit, addUnit, damage, startAction, moveUnit, inArc, inCircle, inLine, propsInArc, propsInLine, propsInCircle,
-  cutPropAlong, cutPropTouch, breakProp, propTough, nearestEnemy, shoot, explode, later, hooks, lob, type Unit, groundAt,
+  cutPropAlong, cutPropTouch, breakProp, propTough, nearestEnemy, shoot, explode, later, hooks, lob, type Unit, groundAt, addDanger,
 } from './combat';
+import { propsNear } from './world';
 import { ships, player as pship, shipsInLine, shipsInCircle, damageShip, cutShip, shipRank, toWorld, type Ship } from './ships';
 import { blade, burst, ring, warn, fxSplash, fxMagic, fxHit, floatText } from './fx';
 import { sfx, sayOne } from './audio';
@@ -133,6 +134,7 @@ const LAND: Record<string, [SkillFn, SkillFn, SkillFn]> = {
     },
     (u, c) => {
       u.face = aimDir(u, 16);
+      { const reach = c.lv[0]; addDanger({ kind: 'line', x: u.x, z: u.z, dx: Math.sin(u.face), dz: Math.cos(u.face), len: [14, 24, 38][reach - 1], r: [1.8, 2.8, 4.4][reach - 1] / 2, t: 0.62, team: 0 }); }
       startAction(u, 'blade', 0.6, 0.62, () => {
         const reach = c.lv[0], prec = c.lv[1];
         const len = [14, 24, 38][reach - 1], w = [1.8, 2.8, 4.4][reach - 1];
@@ -148,6 +150,7 @@ const LAND: Record<string, [SkillFn, SkillFn, SkillFn]> = {
       startAction(u, 'dismantle', 1.5, 0.1);
       crewSay('kai', 'ult', true);
       warn(cx, u.y, cz, R, 0.4, 0xffffff);
+      addDanger({ kind: 'circle', x: cx, z: cz, r: R, t: 1.4, team: 0 });
       for (let i = 0; i < n; i++) later(0.25 + i * (1.1 / n), () => {
         const a = Math.random() * Math.PI * 2, off = Math.random() * R * 0.7;
         const px = cx + Math.cos(a) * off, pz = cz + Math.sin(a) * off, b = Math.random() * Math.PI * 2;
@@ -206,7 +209,7 @@ const LAND: Record<string, [SkillFn, SkillFn, SkillFn]> = {
       const tx = e ? e.x : u.x + Math.sin(u.face) * 9, tz = e ? e.z : u.z + Math.cos(u.face) * 9;
       u.face = Math.atan2(tx - u.x, tz - u.z);
       const R = [4, 5, 6][lv - 1], dmg = [50, 70, 95][lv - 1];
-      const throwOne = (x: number, z: number) => lob(u, x, z, 0.7, 'barrel', (bx, by, bz) => explode(bx, by, bz, R, dmg, 0, { breaks: true }), R);
+      const throwOne = (x: number, z: number) => { addDanger({ kind: 'circle', x, z, r: R, t: 1.3, team: 0 }); lob(u, x, z, 0.7, 'barrel', (bx, by, bz) => explode(bx, by, bz, R, dmg, 0, { breaks: true }), R); };
       throwOne(tx, tz);
       if (lv >= 3) later(0.35, () => throwOne(tx + rand(-3, 3), tz + rand(-3, 3)));
       crewSay('dora', 'skill');
@@ -222,6 +225,7 @@ const LAND: Record<string, [SkillFn, SkillFn, SkillFn]> = {
         const x = f && i < foes.length * 2 ? f.x + rand(-1.5, 1.5) : u.x + Math.cos(a) * r, z = f && i < foes.length * 2 ? f.z + rand(-1.5, 1.5) : u.z + Math.sin(a) * r;
         const gy = (P && groundAt(P, x, z)) ?? u.y;
         warn(x, gy, z, 3, 0.6, 0xffa040);
+        addDanger({ kind: 'circle', x, z, r: 3, t: 0.6, team: 0 });
         later(0.6, () => explode(x, gy, z, 3, 45, 0, { breaks: true }));
       });
     },
@@ -304,6 +308,7 @@ const LAND: Record<string, [SkillFn, SkillFn, SkillFn]> = {
         const gy = groundAt(u, x, z) ?? u.y;
         later(0.2 + i * 0.12, () => {
           warn(x, gy, z, 2.6, 0.5, PAL.magic);
+          addDanger({ kind: 'circle', x, z, r: 2.6, t: 0.5, team: 0 });
           later(0.5, () => tentacle(x, gy, z, 70, 0));
         });
       }
@@ -343,6 +348,7 @@ const LAND: Record<string, [SkillFn, SkillFn, SkillFn]> = {
     (u, c) => {
       const lv = c.lv[2], R = [6, 8, 11][lv - 1];
       crewSay('bo', 'ult', true);
+      addDanger({ kind: 'circle', x: u.x, z: u.z, r: R, t: 0.62, team: 0 });
       startAction(u, 'slam', 0.9, 0.62, () => {
         shake(0.9); sfx.boom();
         ring(u.x, u.z, u.y, R, 0.5, 0xffe0a0);
@@ -521,6 +527,8 @@ export function tryUse(slot: 0 | 1 | 2) {
     P.ai.dive = 0.01;    // pressing again surfaces early
     return true;
   }
+  if (P.hidden) { P.ai.ambushT = 0.9; }      // the first hits out of a bush are an ambush
+  P.ai.revealT = 1.8;                         // and attacking gives your hiding place away for a moment
   LAND[c.id][slot](P, c);
   c.cd[slot] = cdMax(c, slot);
   return true;
@@ -538,6 +546,12 @@ export function updatePlayerLand(dt: number) {
   const c = activeCrew();
   if (P.dead) { c.hp = 0; return; }
   c.hp = P.hp;
+  // hiding: inside a tall bush, not attacking
+  P.ai.revealT = Math.max(0, (P.ai.revealT ?? 0) - dt);
+  P.ai.ambushT = Math.max(0, (P.ai.ambushT ?? 0) - dt);
+  const inBush = !P.ship && propsNear(P.x, P.z, 0.5).some(p => p.kind === 'hedge' && p.alive && Math.hypot(p.x - P!.x, p.z - P!.z) < p.r);
+  P.hidden = inBush && P.ai.revealT <= 0 && !P.act;
+  P.anim.sneak = inBush;
   const d = crewById(c.id);
   const st = stickWorld();
   let sp = d.speed;

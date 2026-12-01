@@ -9,6 +9,7 @@ import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { FXAAPass } from 'three/examples/jsm/postprocessing/FXAAPass.js';
 import { PAL } from './palette';
 import { makeAtlas, NT } from './textures';
 
@@ -34,10 +35,11 @@ export const CAM_RIGHT_FLAT = new THREE.Vector2(right.x, right.z).normalize();
 
 // ---------- quality ----------
 export type Quality = 'low' | 'medium' | 'high';
-const QS: Record<Quality, { ratio: number; shadow: number; ao: number; bloomScale: number; samples: number; points: number }> = {
-  low: { ratio: 1, shadow: 1024, ao: 0, bloomScale: 0.5, samples: 0, points: 3 },
-  medium: { ratio: 1.5, shadow: 1024, ao: 0.5, bloomScale: 0.5, samples: 0, points: 5 },
-  high: { ratio: 2, shadow: 2048, ao: 1, bloomScale: 1, samples: 4, points: 6 },
+// MSAA on the half-float post buffer washed the frame out, so edges are smoothed with FXAA instead
+const QS: Record<Quality, { ratio: number; shadow: number; ao: number; bloomScale: number; fxaa: boolean; points: number }> = {
+  low: { ratio: 1, shadow: 1024, ao: 0, bloomScale: 0.5, fxaa: false, points: 3 },
+  medium: { ratio: 1.5, shadow: 1024, ao: 0.5, bloomScale: 0.5, fxaa: true, points: 4 },
+  high: { ratio: 2, shadow: 2048, ao: 1, bloomScale: 1, fxaa: true, points: 4 },
 };
 export let quality: Quality = 'high';
 export function autoQuality(): Quality {
@@ -50,7 +52,7 @@ export function autoQuality(): Quality {
 // ---------- lights ----------
 const hemi = new THREE.HemisphereLight(0xbfe6ff, 0x7a6a4a, 1.25);
 const sun = new THREE.DirectionalLight(0xfff0d8, 2.7);
-const SUN_DIR = new THREE.Vector3(-0.55, 1, 0.35).normalize();
+const SUN_DIR = new THREE.Vector3(-0.55, 1, 0.35).normalize();   // updated by the time of day
 let points: THREE.PointLight[] = [];
 
 export interface LightSrc { x: number; y: number; z: number; color: number; intensity: number; dist: number; flicker: number; on: boolean; }
@@ -80,6 +82,24 @@ let moodGoal: Mood = MOODS.tropic;
 export function setMood(name: string) { moodGoal = MOODS[name] ?? MOODS.tropic; }
 const ca = new THREE.Color(), cb = new THREE.Color();
 function lerpHex(a: number, b: number, k: number) { return ca.setHex(a).lerp(cb.setHex(b), k).getHex(); }
+
+// ---------- time of day ----------
+// clock in hours (0..24). Day: the sun crosses the sky; night: a cold moon, and fires and lamps matter.
+export const day = { clock: 9, light: 1 };
+export const NIGHT = { value: 0 };     // 0 day .. 1 night, used by shaders (windows glow)
+function sky() {
+  const a = (day.clock - 6) / 12 * Math.PI;            // 0 at 6:00, PI at 18:00
+  const elev = Math.sin(a);
+  const light = smooth(-0.12, 0.3, elev);              // 1 in daylight
+  day.light = light; NIGHT.value = 1 - light;
+  // sun from east to west; the moon stays high so night shadows stay readable
+  const az = a - Math.PI / 2;
+  if (light > 0.02) SUN_DIR.set(Math.sin(az) * 0.8 - 0.3, Math.max(0.45, elev + 0.2), 0.5).normalize();
+  else SUN_DIR.set(0.4, 1, -0.3).normalize();
+  const dusk = Math.max(0, 1 - Math.abs(elev) * 3) * light;
+  return { light, dusk };
+}
+const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // ---------- post effects ----------
 let composer: EffectComposer | null = null, bloom: UnrealBloomPass, grade: ShaderPass;
@@ -151,7 +171,7 @@ function buildComposer() {
   const S = QS[quality];
   composer?.dispose();
   const size = renderer.getDrawingBufferSize(new THREE.Vector2());
-  const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: S.samples });
+  const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType });
   composer = new EffectComposer(renderer, rt);
   composer.addPass(new RenderPass(scene, camera));
   if (S.ao > 0) {
@@ -170,6 +190,7 @@ function buildComposer() {
   composer.addPass(bloom);
   grade = new ShaderPass(GradeShader);
   composer.addPass(grade);
+  if (S.fxaa) composer.addPass(new FXAAPass());
   composer.addPass(new OutputPass());
   resize();
 }
@@ -208,10 +229,15 @@ export function updateCamera(dt: number) {
   const m = 1 - Math.exp(-dt * 1.2);
   for (const key of ['sun', 'sky', 'ground', 'fog', 'shadow', 'high'] as const) mood[key] = lerpHex(mood[key], moodGoal[key], m);
   for (const key of ['sunI', 'hemiI', 'contrast', 'sat'] as const) mood[key] += (moodGoal[key] - mood[key]) * m;
-  sun.color.setHex(mood.sun); sun.intensity = mood.sunI;
-  hemi.color.setHex(mood.sky); hemi.groundColor.setHex(mood.ground); hemi.intensity = mood.hemiI;
+  const { light, dusk } = sky();
+  sun.color.setHex(mood.sun).lerp(ca.setHex(0xff8a4a), dusk * 0.6).lerp(cb.setHex(0x8aa8ff), 1 - light);
+  sun.intensity = mood.sunI * light + 0.55 * (1 - light);
+  hemi.color.setHex(mood.sky).lerp(ca.setHex(0x1a2a50), 1 - light);
+  hemi.groundColor.setHex(mood.ground).lerp(ca.setHex(0x0a0a14), 1 - light);
+  hemi.intensity = mood.hemiI * (0.3 + 0.7 * light);
   const fog = scene.fog as THREE.Fog;
-  fog.color.setHex(mood.fog); (scene.background as THREE.Color).setHex(mood.fog);
+  fog.color.setHex(mood.fog).lerp(ca.setHex(0xff9a6a), dusk * 0.35).lerp(cb.setHex(0x0b1226), 1 - light);
+  (scene.background as THREE.Color).copy(fog.color);
   // fog starts near the middle of the screen and swallows the top edge
   fog.near = DIST + cam.viewH * 0.1; fog.far = DIST + cam.viewH * 2.6;
 
@@ -259,7 +285,7 @@ export function render(time: number, dt = 0.016) {
   const u = grade.uniforms;
   u.time.value = time; u.flash.value = cam.flash; u.hurt.value = cam.hurt; u.gold.value = cam.gold;
   u.contrast.value = mood.contrast; u.saturation.value = mood.sat;
-  (u.shadowTint.value as THREE.Color).setHex(mood.shadow); (u.highTint.value as THREE.Color).setHex(mood.high);
+  (u.shadowTint.value as THREE.Color).setHex(mood.shadow).lerp(ca.setHex(0x0a1a5a), NIGHT.value); (u.highTint.value as THREE.Color).setHex(mood.high).lerp(cb.setHex(0xa0c0ff), NIGHT.value * 0.6);
   TIME.value = time;
   composer!.render(dt);
 }
@@ -298,18 +324,21 @@ export const TIME = { value: 0 };
 function triplanar(m: THREE.MeshStandardMaterial) {
   m.onBeforeCompile = sh => {
     sh.uniforms.uAtlas = { value: atlas };
+    sh.uniforms.uNight = NIGHT;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float tex;\nflat varying float vTex;\nvarying vec3 vWP;\nvarying vec3 vWN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTex = tex;\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWN = normalize(mat3(modelMatrix) * objectNormal);');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D uAtlas;\nflat varying float vTex;\nvarying vec3 vWP;\nvarying vec3 vWN;')
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uAtlas;\nuniform float uNight;\nflat varying float vTex;\nvarying vec3 vWP;\nvarying vec3 vWN;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (abs(vTex - 12.0) < 0.5) totalEmissiveRadiance += vec3(1.0, 0.62, 0.25) * 2.2 * uNight * texd;')
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 an = abs(vWN);
         vec2 tuv = (an.x > an.y && an.x > an.z) ? vWP.zy : ((an.y > an.z) ? vWP.xz : vWP.xy);
         tuv = clamp(fract(tuv * 0.5), 0.5 / 32.0, 1.0 - 0.5 / 32.0);
-        diffuseColor.rgb *= texture2D(uAtlas, vec2((vTex + tuv.x) / ${NT}.0, tuv.y)).r * 1.25;`);
+        float texd = texture2D(uAtlas, vec2((vTex + tuv.x) / ${NT}.0, tuv.y)).r * 1.25;
+        diffuseColor.rgb *= texd;`);
   };
-  m.customProgramCacheKey = () => 'triplanar1';
+  m.customProgramCacheKey = () => 'triplanar2';
   return m;
 }
 export const vcMat = triplanar(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0 }));

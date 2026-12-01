@@ -102,6 +102,18 @@ function peakGeo(variant: number, R: number, color: number) {
     return merged(P);
   });
 }
+// a tall thick bush you can hide in
+function hedgeGeo(variant: number, color: number) {
+  return cached('hedge' + variant + color, () => {
+    const r = rng(variant * 13 + 5), P: Piece[] = [];
+    for (let i = 0; i < 7; i++) {
+      const a = r() * 6.28, d = r() * 0.9;
+      P.push(pc(T.leaves, GEO.sphereLo, i % 3 ? color : 0x2f7a2a, Math.cos(a) * d, 0.9 + r() * 0.7, Math.sin(a) * d, 1.0 + r() * 0.4, 0.85 + r() * 0.4, 1.0 + r() * 0.4, r(), r(), r()));
+    }
+    for (let i = 0; i < 3; i++) P.push(pc(T.plain, GEO.sphereLo, [0xff5a7a, 0xffffff, 0xffd84a][variant % 3], Math.cos(i * 2.1) * 1.1, 1.3 + i * 0.2, Math.sin(i * 2.1) * 1.1, 0.12));
+    return merged(P);
+  });
+}
 function crateGeo() {
   return cached('crate', () => merged([
     pc(T.wood, GEO.box, PAL.woodLight, 0, 0.6, 0, 1.2, 1.2, 1.2),
@@ -139,14 +151,14 @@ function houseGeo(w: number, d: number, h: number, roof: number, wall: number, v
     // windows with shutters and a flower box
     for (const sx of [-1, 1]) {
       const wx = sx * w * 0.3;
-      P.push(pc(T.plain, GEO.box, 0x2a4a7a, wx, h * 0.62 + 0.3, d / 2 + 0.03, 0.8, 0.75, 0.08));
+      P.push(pc(T.window, GEO.box, 0x4a6a9a, wx, h * 0.62 + 0.3, d / 2 + 0.03, 0.8, 0.75, 0.08));
       P.push(pc(T.wood, GEO.box, PAL.woodDark, wx, h * 0.62 + 0.3, d / 2 + 0.06, 0.12, 0.8, 0.08));
       P.push(pc(T.wood, GEO.box, roof, wx - 0.55, h * 0.62 + 0.3, d / 2 + 0.08, 0.3, 0.85, 0.06));
       P.push(pc(T.wood, GEO.box, roof, wx + 0.55, h * 0.62 + 0.3, d / 2 + 0.08, 0.3, 0.85, 0.06));
       P.push(pc(T.wood, GEO.box, PAL.wood, wx, h * 0.62 - 0.2, d / 2 + 0.2, 0.9, 0.22, 0.3));
       for (let k = 0; k < 3; k++) P.push(pc(T.plain, GEO.sphereLo, [0xff5a7a, 0xffd84a, 0xffffff][k], wx - 0.3 + k * 0.3, h * 0.62 - 0.02, d / 2 + 0.22, 0.13));
       // side windows
-      P.push(pc(T.plain, GEO.box, 0x2a4a7a, sx * (w / 2 + 0.03), h * 0.62 + 0.3, 0, 0.08, 0.75, 0.8));
+      P.push(pc(T.window, GEO.box, 0x4a6a9a, sx * (w / 2 + 0.03), h * 0.62 + 0.3, 0, 0.08, 0.75, 0.8));
     }
     if (variant % 2) {
       P.push(pc(T.brick, GEO.box, PAL.rockDark, w * 0.25, h + 2.0, -d * 0.15, 0.6, 2.0, 0.6));     // chimney
@@ -338,7 +350,7 @@ const DECOR = {
 // ---------- props ----------
 
 export type PropKind = 'palm' | 'pine' | 'dead' | 'rock' | 'crate' | 'barrel' | 'house' | 'tavern' | 'bank' | 'shipyard' | 'tower' | 'wall' |
-  'tent' | 'fire' | 'cage' | 'chest' | 'statue' | 'sign' | 'cauldron' | 'mountain' | 'palace' | 'bush' | 'peak' | 'well' | 'cart';
+  'tent' | 'fire' | 'cage' | 'chest' | 'statue' | 'sign' | 'cauldron' | 'mountain' | 'palace' | 'bush' | 'peak' | 'well' | 'cart' | 'hedge';
 
 export interface Prop {
   kind: PropKind; obj: THREE.Mesh; x: number; z: number; r: number; h: number;
@@ -350,6 +362,8 @@ export const PROP_TOUGH: Partial<Record<PropKind, number>> = { tower: 2, wall: 2
 
 export interface Spot { kind: 'tavern' | 'bank' | 'shipyard' | 'recruit' | 'boss' | 'dock' | 'dig'; x: number; z: number; r: number; id?: string; }
 export interface Camp { x: number; z: number; cleared: number; active: boolean; size: number; tag?: string; }
+// where beasts live; kind is a BeastKind
+export interface Den { x: number; z: number; kind: string; cleared: number; active: boolean; size: number; id: number; }
 
 // value noise for hills
 function hash2(ix: number, iz: number, seed: number) {
@@ -371,6 +385,7 @@ export class Island {
   dock = { x: 0, z: 0, a: 0, ex: 0, ez: 0, mx: 0, mz: 0, len: 16 };
   mtnR = 0; wallR = 0; bossX = 0; bossZ = 0;
   flats: { x: number; z: number; r: number }[] = [];      // flattened areas: town, plaza, camps
+  dens: Den[] = [];
   fires: { x: number; y: number; z: number }[] = [];       // where flames are drawn
   private k: number[];
 
@@ -769,6 +784,45 @@ function build(isl: Island, r: () => number) {
   tryPlace(Math.ceil(d.r / 6) + (d.biome === 'rock' || d.biome === 'volcano' ? 8 : 0), 1.6, (x, z) => {
     add('rock', rockGeo(Math.floor(r() * 3), d.biome === 'volcano' ? 0x5a4e56 : PAL.rock), x, z, 1.5, 1.5, { loot: 0 });
   }, 0.1, 0.97);
+
+  // beast dens: inland ones away from the town, beach ones on the sand
+  const DEN: Record<IslandDef['biome'], [string, string][]> = {
+    palm: [['boar', 'in'], ['crab', 'beach'], ['ape', 'in'], ['boar', 'in']],
+    pine: [['wolf', 'in'], ['boar', 'in'], ['wolf', 'in'], ['crab', 'beach']],
+    rock: [['tortoise', 'in'], ['hound', 'beach'], ['wolf', 'in'], ['hound', 'beach']],
+    volcano: [['salamander', 'in'], ['salamander', 'in'], ['crab', 'beach']],
+    swamp: [['toad', 'in'], ['wolf', 'in'], ['toad', 'in']],
+    city: [['crab', 'beach'], ['ape', 'in']],
+  };
+  if (!d.hub) {
+    const list = DEN[d.biome].slice(0, d.r > 55 ? 4 : d.r > 35 ? 3 : 2);
+    for (const [kind, where] of list) {
+      for (let tries = 0; tries < 60; tries++) {
+        const a = r() * 6.283;
+        const p = where === 'beach' ? (() => { const R = isl.rAt(a) - 4; return { x: d.x + Math.cos(a) * R, z: d.z + Math.sin(a) * R }; })() : isl.pos(a, 0.3 + r() * 0.5);
+        if (dist(p.x, p.z, town.x, town.z) < d.r * 0.35 || dist(p.x, p.z, dock.x, dock.z) < 18) continue;
+        if (isl.camps.some(c => dist(c.x, c.z, p.x, p.z) < 18) || isl.dens.some(c => dist(c.x, c.z, p.x, p.z) < 16)) continue;
+        if (isl.groundY(p.x, p.z) === null) continue;
+        isl.dens.push({ x: p.x, z: p.z, kind, cleared: 0, active: false, size: 0, id: Math.floor(r() * 1e9) });
+        if (where !== 'beach') for (let k = 0; k < 4; k++) DECOR.bones(decor, p.x + (r() - 0.5) * 6, gy(p.x, p.z), p.z + (r() - 0.5) * 6);
+        break;
+      }
+    }
+  }
+
+  // hiding bushes, in little groups
+  const hedgeCol = d.biome === 'swamp' ? 0x4a7a3a : d.biome === 'volcano' ? 0x6a7a4a : d.biome === 'pine' ? 0x3a8a3a : 0x48a83a;
+  const groups = { palm: 9, pine: 11, swamp: 10, rock: 5, volcano: 3, city: 6 }[d.biome];
+  for (let gi = 0, tries = 0; gi < groups && tries < 200; tries++) {
+    const p = isl.pos(r() * 6.283, 0.15 + r() * 0.75);
+    if (!free(p.x, p.z, 4)) continue;
+    const n = 2 + Math.floor(r() * 3);
+    for (let k = 0; k < n; k++) {
+      const x = p.x + (r() - 0.5) * 5, z = p.z + (r() - 0.5) * 5;
+      if (free(x, z, 1.2)) add('hedge', hedgeGeo(Math.floor(r() * 3), hedgeCol), x, z, 1.5, 2.2, { solid: false, loot: 0 });
+    }
+    gi++;
+  }
 
   // the beach: boats, nets, shells, starfish, driftwood
   for (let i = 0; i < Math.ceil(d.r / 4); i++) {

@@ -1,15 +1,16 @@
 // GOLDTIDE: boot, the game modes (on land, at sea, boarding a deck) and the frame loop.
 import * as THREE from 'three';
-import { initGfx, cam, updateCamera, render, scene, vcMat, CAM_FWD_FLAT, autoQuality, setMood, watchFps, type Quality } from './gfx';
+import { initGfx, cam, updateCamera, render, scene, vcMat, CAM_FWD_FLAT, autoQuality, setMood, watchFps, day, type Quality } from './gfx';
 import { buildWorld, updateWorld, islands, nearestIsland, type Island } from './world';
 import { initFx, updateFx, updateCoins, clearFx, floatText, ambient, fxFire } from './fx';
 import { updateSlices, clearSlices } from './slice';
 import { initInput, input, take } from './input';
-import { G, newGame, load, save, setCloud, hasAnySave, crewMax, activeCrew, rank } from './state';
+import { G, newGame, load, save, setCloud, hasAnySave, crewMax, activeCrew, rank, DAY_SECONDS } from './state';
 import { updateUnits, updateProjs, updateTimers, setTime, clearUnits, clearProjs, clearTimers, units, spawnEnemy, type Unit } from './combat';
 import { initShips, player as pship, updateShips, playerFire, nearestDock, boardable, setFrozen, sink, applyPlayerShip, takeStorm, toWorld, shipEvents, type Ship, removeShip, ships } from './ships';
 import { P, placePlayer, updatePlayerLand, updatePlayerShipRig, tickCooldowns, swapNext, swapTo, seaSkill, stickWorld, crewSay } from './skills';
 import { updateBossFx, activeBoss, clearBoss } from './bosses';
+import { updateCharges } from './beasts';
 import { enterIsland, leaveIsland, updateIsland, updateTraffic, landContext, events, refreshJobs, addGold, addHeat, resetRank, here } from './missions';
 import { initUI, ui, updateHUD, setAction, openPanel, toast, makePortraits, showTitle, loadSettings } from './ui';
 import { SET, startMusic, setFight, unlockAudio, sfx, say } from './audio';
@@ -144,6 +145,7 @@ function frame(now: number) {
   setTime(t);
 
   if (G.mode === 'title') {
+    day.clock = 17.6;   // golden hour behind the title
     titleA += dt * 0.05;
     const g = isl('gilly');
     cam.goal.set(g.def.x + Math.cos(titleA) * 40, 0, g.def.z + Math.sin(titleA) * 40);
@@ -164,6 +166,9 @@ function frame(now: number) {
 
 function step(dt: number) {
   G.playTime += dt;
+  G.clock += dt * 24 / DAY_SECONDS;
+  if (G.clock >= 24) { G.clock -= 24; G.day++; }
+  day.clock = G.clock;
   updateTimers(dt);
   tickCooldowns(dt);
   const mode = G.mode;
@@ -184,6 +189,7 @@ function step(dt: number) {
   }
 
   updateUnits(dt, t);
+  updateCharges(dt);
   updateProjs(dt);
   updateBossFx(dt);
   updateShips(dt, t, steer);

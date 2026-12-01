@@ -53,6 +53,8 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;image-rend
 #gold{font:12px 'Press Start 2P',monospace;color:var(--gold)}
 #bankv{font-size:11px;color:var(--mute)}
 #rank{font:10px 'Press Start 2P',monospace;color:#fff;background:var(--red);padding:3px 5px}
+#clock{font-size:12px;color:#ffe9a8}#clock.night{color:#9ab8ff}
+#fade{position:fixed;inset:0;z-index:40;background:#000;opacity:0;pointer-events:none;transition:opacity .45s}#fade.on{opacity:1}
 #stars{display:flex;gap:2px}
 #stars i{width:9px;height:9px;background:#3a2a1c;clip-path:polygon(50% 0,63% 35%,100% 38%,70% 60%,80% 100%,50% 75%,20% 100%,30% 60%,0 38%,37% 35%)}
 #stars i.on{background:#ff4a3a}
@@ -70,6 +72,7 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;image-rend
 #toast{left:50%;bottom:calc(150px + var(--bi));transform:translate(-50%,10px);max-width:70vw;text-align:center;font-size:15px;font-weight:700;
   background:rgba(20,12,6,.85);border:2px solid var(--gold);padding:8px 14px;opacity:0;transition:opacity .2s,transform .2s}
 #toast.on{opacity:1;transform:translate(-50%,0)}
+#hiddenTag{left:50%;top:calc(64px + var(--ti));transform:translateX(-50%);font:9px 'Press Start 2P',monospace;color:#9affc0;background:rgba(10,40,20,.7);padding:5px 8px;border:2px solid #3a8a4a}
 #sub{left:50%;bottom:calc(92px + var(--bi));transform:translateX(-50%);max-width:min(620px,64vw);text-align:center;opacity:0;transition:opacity .2s;
   background:rgba(0,0,0,.6);padding:6px 12px}
 #sub.on{opacity:1}
@@ -174,13 +177,14 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;image-rend
   <div id="crew"></div>
   <div id="who"></div>
   <div id="obj"></div>
-  <div id="topc"><span class="coin"></span><span id="gold">0</span><span id="bankv"></span><span id="rank">#11</span><span id="stars"></span></div>
+  <div id="topc"><span class="coin"></span><span id="gold">0</span><span id="bankv"></span><span id="rank">#11</span><span id="clock"></span><span id="stars"></span></div>
   <div id="shipbar" class="hide">SHIP<div class="bar"><i></i></div></div>
   <div id="boss" class="hide"><div id="bossName"></div><div class="bar"><i></i></div></div>
   <canvas id="mini" width="108" height="108"></canvas>
   <button id="bPause">II</button>
   <button id="bMap">MAP</button>
   <div id="toast"></div>
+  <div id="hiddenTag" class="hide">HIDDEN</div>
   <div id="sub"></div>
 </div>
 
@@ -206,6 +210,7 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;image-rend
 </div>
 
 <div id="panel" class="panel hide"></div>
+<div id="fade"></div>
 <div id="rotate"><div>Turn your phone sideways</div></div>
 <div id="loading">LOADING...</div>
 

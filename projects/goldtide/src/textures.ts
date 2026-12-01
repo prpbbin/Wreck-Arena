@@ -4,8 +4,8 @@
 import * as THREE from 'three';
 import { rng } from './util';
 
-export const TEX = { plain: 0, wood: 1, brick: 2, roof: 3, leaves: 4, rock: 5, sand: 6, grass: 7, cobble: 8, dirt: 9, metal: 10, cloth: 11 } as const;
-export const TILE = 32, NT = 12;
+export const TEX = { plain: 0, wood: 1, brick: 2, roof: 3, leaves: 4, rock: 5, sand: 6, grass: 7, cobble: 8, dirt: 9, metal: 10, cloth: 11, window: 12 } as const;
+export const TILE = 32, NT = 13;
 
 export function makeAtlas() {
   const c = document.createElement('canvas');
@@ -84,6 +84,9 @@ export function makeAtlas() {
   fill(TEX.metal, (x, y) => 1 + Math.sin(y * 1.3) * 0.03 + n() * 0.04 - ((x % 16 === 2 && y % 16 === 2) ? -0.25 : 0));
   // 11 cloth: weave
   fill(TEX.cloth, (x, y) => 1 + ((x + y) % 2 ? 0.05 : -0.05) + n() * 0.04);
+
+  // 12 window: glass panes in a cross frame (glows at night, see gfx.ts)
+  fill(TEX.window, (x, y) => ((x % 16) < 2 || (y % 16) < 2) ? 0.45 : 1.15 + n() * 0.05);
 
   const t = new THREE.CanvasTexture(c);
   t.magFilter = t.minFilter = THREE.NearestFilter;

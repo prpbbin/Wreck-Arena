@@ -102,6 +102,14 @@ treasure maps and by beating the five crime bosses. UI and voices in English, vo
   so Pages still serves plain files. Commit the build output together with the source.
 - Crew of six, swap any time: Kai (cuts the air, splits trees, houses and ships in half), Gill (amphibian, dives),
   Dora (bombs), Vex (pistols), Mama Brine (witch, heals), Bo (anchor brawler). Each has 3 abilities and 3 upgrade tracks.
+- Day and night (12 minutes a day); sleep in a tavern to skip the night. Windows, lamps and fires glow at night.
+- Mutated beasts in dens on every island (Tuskhog, Razor Crab, Shade Wolf, Bog Maw, Cinderback, Goldgrab Ape,
+  Ironshell, Drownhound), each with its own behavior; trophies sell for gold.
+- Enemies see in a cone (shorter at night), hear shots and explosions, call friends, surround you with three attackers
+  at a time, dodge warned attacks, fall back to heal, and search where they last saw you. Bosses lead their shots,
+  roll out of Far Rend, punish standing still and switch attacks when you keep away or stay close.
+- Tall bushes hide you; the first hit out of a bush is an ambush for double damage.
+- Graphics: Low / Medium / High in Settings (Auto picks by device and steps down if the frame rate stays under 50).
 - Keyboard: WASD, J/Space attack, K skill, L ultimate, E action, Q swap, M map, Esc pause
 - Saves: Telegram CloudStorage (`goldtide_save`) plus a local copy
 - Local test: on localhost the Telegram check is skipped; `?auto=1` starts a new game at once
