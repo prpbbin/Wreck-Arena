@@ -2,12 +2,12 @@
  {
   "id": "aether-clash",
   "title": "AETHER CLASH",
-  "tagline": "3D anime-style duel: you against a bot",
+  "tagline": "3D anime duel: 20 ability sets against a smart bot",
   "genre": "Fighting · 1v1",
   "meta": [
-   "step 1 prototype",
-   "best of 3",
-   "ring-out"
+   "20 ability sets",
+   "Set Editor",
+   "smart bot"
   ],
   "path": "games/aether-clash/",
   "cover": "games/aether-clash/cover.png",

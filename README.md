@@ -121,19 +121,31 @@ but is not real security: the code is public at the Pages URL.
 
 ### AETHER CLASH
 
-3D one-on-one fighting game against a bot (three.js, plain JavaScript, Vite). Abilities will be original
-reworkings of mechanics inspired by well-known anime, each labelled "Inspired by: <character> — <anime>".
-Built in steps; this is **step 1**: capsule fighters, movement, camera, punches, HP, ring-out.
+3D one-on-one fighting game against a bot (three.js, plain JavaScript, Vite, @pixiv/three-vrm). Every ability is an
+original reworking of a mechanic inspired by a well-known anime and shows "Inspired by: <character> — <anime>".
+Drawn anime look: cel (toon) shading in 3 tones, ink outlines, a painted sky.
 
 - Source: `projects/aether-clash/` (`npm install`, `npm run dev`, `npm run build`). The build writes into `games/aether-clash/`;
   commit the build output together with the source.
-- All balance numbers are in `src/config.js`.
-- `fighter.js` and `match.js` are pure logic with no three.js, so bot-vs-bot matches can run headless in Node
-  (needed for the balance test later).
-- Both fighters' hits in a tick are applied together, so neither fighter wins simultaneous punches just by update order.
-- Keyboard: WASD move, Space jump, Shift dash (backwards with no direction), J punch (3-hit combo, the third launches)
-- Phone: joystick on the left, J / JUMP / DASH on the right, landscape
-- Rounds: best of 3, 99 s timer; KO, ring-out (fall off the edge) or time (more HP wins). A draw gives no point;
-  the match ends after 5 rounds at most.
-- The opponent is a simple placeholder bot (`dummyBot.js`) until the Utility AI.
-- Local test: `?auto=1` starts a match at once
+- All balance numbers are in `src/config.js` and `src/data/*.json`.
+- Pure logic with no three.js (`fighter.js`, `abilities.js`, `match.js`, `ai.js`), so bot-vs-bot matches run headless in Node.
+  Both fighters' hits in a tick are applied together, so update order gives no advantage.
+- Keyboard: WASD move, Space jump, Shift dash, J punch (3-hit combo), K / L / I abilities, U ultimate, hold C to charge Aether,
+  Esc pause. Phone: joystick on the left, buttons on the right, landscape.
+- Rounds: best of 3, 99 s timer; KO, ring-out or time (more HP wins). A draw gives no point; at most 5 rounds.
+- **Aether** (0–100, under HP): +3/s, +5 on hit, +3 when hit, Charge +20/s (you take more damage while charging).
+  The ultimate needs 100 and spends all. Overflow: 5 s at 100 gives +10% to normal attacks. Empty Aether: punches only.
+- **Abilities**: 100 in `src/data/abilities.json` (id, name, source, type, tags, aetherCost, cooldown, duration, params,
+  powerScore). Each is run by an effect handler in `abilities.js` (projectile, strike, area, timestop, rewind, summon, domain, ...).
+  Tags interact: reflect returns projectiles, space/soul/rule pierce barriers, only space hits the intangible, and so on.
+- **Sets**: 20 in `src/data/sets.json` (3 abilities + ultimate + passive).
+- **Set Editor**: pick a preset or build your own set; saved in localStorage, export / import as JSON.
+- **Power Budget** (`src/power.js`): score per ability from damage, control, mobility, defense and utility, scaled by cost and
+  cooldown, plus synergy penalties. A set must stay within 100; the editor shows what is over and by how much.
+- **Bot**: Utility AI (`src/ai.js`) that knows your set and cooldowns, sees your Aether, predicts your next action with
+  n-grams, reacts in 150–250 ms. Difficulty Normal / Hard / Insane.
+- **Balance test**: `node tools/balance-test.mjs [matches] [iterations]` plays every pair of sets bot vs bot (100 matches per pair),
+  tunes ability numbers until each set wins 40–60%, and writes `src/data/balance.json` and `powerScore`.
+- **Characters**: CC0 VRoid models (see `public/assets/README.md`) with long hair added by the game (Verlet strands).
+  Mixamo animations can be added in `public/assets/manifest.json`; without them a procedural animation is used.
+- Local test: `?auto=1&p=<set>&b=<set>&level=hard` starts a match at once

@@ -62,7 +62,7 @@ export async function loadCharacter(url, { tint = null, height = 1.75, clips = {
   }
 
   const raw = { head: vrm.humanoid.getRawBoneNode('head'), chest: vrm.humanoid.getRawBoneNode('upperChest') || vrm.humanoid.getRawBoneNode('chest') };
-  const longHair = hair && raw.head ? new LongHair(raw, hair) : null;
+  const longHair = hair && raw.head ? new LongHair(raw, hair, root) : null;
   return new Character({ vrm, root, bone, rest, hipsY, mixer, actions, v0, scale, hair: longHair });
 }
 
@@ -216,8 +216,9 @@ const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3
 const UP = new THREE.Vector3(0, 1, 0);
 
 class LongHair {
-  constructor(raw, { color = '#202030', length = 0.62, strands = 7 } = {}) {
-    this.raw = raw;
+  constructor(raw, { color = '#202030', length = 0.62, strands = 7 } = {}, frame) {
+    // directions come from the character's root: raw VRM0 bones are turned 180 degrees, so they can't be trusted
+    this.raw = raw; this.frame = frame;
     this.group = new THREE.Group();
     this.N = 8; this.L = length / this.N;
     const steps = new THREE.DataTexture(new Uint8Array([110, 190, 255]), 3, 1, THREE.RedFormat);
@@ -227,12 +228,12 @@ class LongHair {
     this.strands = [];
     for (let s = 0; s < strands; s++) {
       const t = strands === 1 ? 0 : s / (strands - 1) * 2 - 1;       // -1 .. 1 across the back of the head
-      const st = { off: new THREE.Vector3(t * 0.075, -0.02 - Math.abs(t) * 0.03, -0.085 + Math.abs(t) * 0.02),
+      const st = { off: new THREE.Vector3(t * 0.085, 0.09 - Math.abs(t) * 0.05, -0.06 + Math.abs(t) * 0.01),
         len: this.L * (1 - Math.abs(t) * 0.25), p: [], o: [], seg: [] };
       for (let i = 0; i <= this.N; i++) { st.p.push(new THREE.Vector3()); st.o.push(new THREE.Vector3()); }
       for (let i = 0; i < this.N; i++) {
         const k = 1 - i / this.N;                                         // taper to a point
-        const g = new THREE.CylinderGeometry(0.03 * (k - 0.6 / this.N) + 0.004, 0.03 * k + 0.004, 1, 6, 1);
+        const g = new THREE.CylinderGeometry(0.036 * (k - 0.6 / this.N) + 0.005, 0.036 * k + 0.005, 1, 6, 1);
         const m = new THREE.Mesh(g, mat);
         m.scale.set(1.5, 1, 0.8);
         const o = new THREE.Mesh(g, ink); o.scale.set(1.25, 1.0, 1.3); m.add(o);
@@ -247,14 +248,14 @@ class LongHair {
   update(dt) {
     dt = Math.min(dt, 1 / 30);
     const head = this.raw.head, chest = this.raw.chest || head;
-    head.getWorldQuaternion(_q);
+    this.frame.getWorldQuaternion(_q);
     const headPos = head.getWorldPosition(new THREE.Vector3());
-    const back = new THREE.Vector3(0, 0, -1).applyQuaternion(chest.getWorldQuaternion(new THREE.Quaternion()));
+    const back = new THREE.Vector3(0, 0, -1).applyQuaternion(_q);
     back.y = 0; back.normalize();
     const chestPos = chest.getWorldPosition(new THREE.Vector3());
     const headC = headPos.clone().add(new THREE.Vector3(0, 0.08, 0));
     for (const st of this.strands) {
-      const root = _a.copy(st.off).applyQuaternion(_q).add(headPos).add(_b.set(0, 0.06, 0));
+      const root = _a.copy(st.off).applyQuaternion(_q).add(headPos);
       if (this.ready && st.p[0].distanceToSquared(root) > 1) this.ready = false;   // teleport or swap
       if (!this.ready) {
         for (let i = 0; i <= this.N; i++) { st.p[i].copy(root).addScaledVector(back, 0.05).y -= i * st.len; st.o[i].copy(st.p[i]); }
@@ -262,9 +263,9 @@ class LongHair {
       st.p[0].copy(root); st.o[0].copy(root);
       for (let i = 1; i <= this.N; i++) {
         const p = st.p[i], o = st.o[i];
-        _v.subVectors(p, o).multiplyScalar(0.9);
+        _v.subVectors(p, o).multiplyScalar(0.82);   // air drag
         o.copy(p);
-        p.add(_v); p.y -= 9.8 * dt * dt;
+        p.add(_v); p.y -= 22 * dt * dt;              // heavier than real gravity: hair falls back fast, as in anime
         p.addScaledVector(back, 0.6 * dt * dt);        // a light breeze from the front keeps it off the body
       }
       for (let it = 0; it < 3; it++) {
@@ -274,7 +275,7 @@ class LongHair {
           p.copy(q).addScaledVector(_v, st.len / d);
           // outside the head sphere
           _v.subVectors(p, headC); const hd = _v.length();
-          if (hd < 0.13) p.copy(headC).addScaledVector(_v, 0.13 / (hd || 1e-6));
+          if (hd < 0.14) p.copy(headC).addScaledVector(_v, 0.14 / (hd || 1e-6));
           // behind the back and the shoulders
           _v.subVectors(p, chestPos); const behind = _v.dot(back);
           if (behind < 0.11 && p.y < headPos.y + 0.05) p.addScaledVector(back, 0.11 - behind);
