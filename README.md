@@ -118,3 +118,22 @@ treasure maps and by beating the five crime bosses. UI and voices in English, vo
 
 The allow-list is checked in the page itself (there is no server), so it keeps strangers out of the normal path
 but is not real security: the code is public at the Pages URL.
+
+### AETHER CLASH
+
+3D one-on-one fighting game against a bot (three.js, plain JavaScript, Vite). Abilities will be original
+reworkings of mechanics inspired by well-known anime, each labelled "Inspired by: <character> — <anime>".
+Built in steps; this is **step 1**: capsule fighters, movement, camera, punches, HP, ring-out.
+
+- Source: `projects/aether-clash/` (`npm install`, `npm run dev`, `npm run build`). The build writes into `games/aether-clash/`;
+  commit the build output together with the source.
+- All balance numbers are in `src/config.js`.
+- `fighter.js` and `match.js` are pure logic with no three.js, so bot-vs-bot matches can run headless in Node
+  (needed for the balance test later).
+- Both fighters' hits in a tick are applied together, so neither fighter wins simultaneous punches just by update order.
+- Keyboard: WASD move, Space jump, Shift dash (backwards with no direction), J punch (3-hit combo, the third launches)
+- Phone: joystick on the left, J / JUMP / DASH on the right, landscape
+- Rounds: best of 3, 99 s timer; KO, ring-out (fall off the edge) or time (more HP wins). A draw gives no point;
+  the match ends after 5 rounds at most.
+- The opponent is a simple placeholder bot (`dummyBot.js`) until the Utility AI.
+- Local test: `?auto=1` starts a match at once

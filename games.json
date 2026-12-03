@@ -1,5 +1,20 @@
 [
  {
+  "id": "aether-clash",
+  "title": "AETHER CLASH",
+  "tagline": "3D anime-style duel: you against a bot",
+  "genre": "Fighting · 1v1",
+  "meta": [
+   "step 1 prototype",
+   "best of 3",
+   "ring-out"
+  ],
+  "path": "games/aether-clash/",
+  "cover": "games/aether-clash/cover.png",
+  "art": "games/aether-clash/art.jpg",
+  "accent": "#6fe0ff"
+ },
+ {
   "id": "goldtide",
   "title": "GOLDTIDE",
   "tagline": "Pixel pirate arcade: get rich any way you like",
