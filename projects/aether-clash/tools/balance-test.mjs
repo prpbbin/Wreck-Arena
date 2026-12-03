@@ -37,7 +37,7 @@ if (!isMainThread) {
   const matches = +process.argv[2] || B.MATCHES;
   const maxIter = +process.argv[3] || B.MAX_ITER;
   const { SETS, RAW_ABILITIES, applyTune, ABILITIES } = await import('../src/data.js');
-  const { abilityScore } = await import('../src/power.js');
+  const { abilityScore, calibrate } = await import('../src/power.js');
 
   const n = Math.max(1, availableParallelism());
   const workers = Array.from({ length: n }, () => new Worker(here));
@@ -80,10 +80,12 @@ if (!isMainThread) {
   if (iter === maxIter) res = await tournament(tune), console.log('\nfinal check'), printTable(SETS, res.rate, tune);
 
   // save: tuning, final scores, win rates
-  applyTune(tune);
+  applyTune(tune, {});
+  const calibration = calibrate(SETS, ABILITIES);
+  applyTune(tune, calibration);
   const scores = Object.fromEntries(RAW_ABILITIES.map(a => [a.id, +abilityScore(ABILITIES[a.id]).toFixed(1)]));
   writeFileSync(new URL('balance.json', DATA), JSON.stringify({ note: balance.note, matchesPerPair: matches, iterations: iter + 1,
-    date: new Date().toISOString().slice(0, 10), tune, scores, winRates: Object.fromEntries(Object.entries(res.rate).map(([k, v]) => [k, +v.toFixed(3)])) }, null, 1) + '\n');
+    date: new Date().toISOString().slice(0, 10), tune, calibration, scores, winRates: Object.fromEntries(Object.entries(res.rate).map(([k, v]) => [k, +v.toFixed(3)])) }, null, 1) + '\n');
   const raw = RAW_ABILITIES.map(a => ({ ...a, powerScore: scores[a.id] }));
   writeFileSync(new URL('abilities.json', DATA), '[\n' + raw.map(a => JSON.stringify(a)).join(',\n') + '\n]\n');
   console.log(`\nsaved src/data/balance.json and powerScore in abilities.json (${((Date.now() - t0) / 1000).toFixed(0)} s)`);

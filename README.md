@@ -146,6 +146,10 @@ Drawn anime look: cel (toon) shading in 3 tones, ink outlines, a painted sky.
   n-grams, reacts in 150–250 ms. Difficulty Normal / Hard / Insane.
 - **Balance test**: `node tools/balance-test.mjs [matches] [iterations]` plays every pair of sets bot vs bot (100 matches per pair),
   tunes ability numbers until each set wins 40–60%, and writes `src/data/balance.json` and `powerScore`.
+  Then it calibrates the Power Budget from the result: the presets are proven about equal, so each preset's abilities are scaled
+  to total 85 points (`calibrate` in `src/power.js`); custom sets mixing strong abilities from different presets go over 100.
+  Result (100 matches per pair, 10 iterations): every set wins 41.9–59.5%.
+- Input buffer: an ability pressed while the fighter can't act (hit, dash, punch) is kept for 0.25 s.
 - **Characters**: CC0 VRoid models (see `public/assets/README.md`) with long hair added by the game (Verlet strands).
   Mixamo animations can be added in `public/assets/manifest.json`; without them a procedural animation is used.
 - Local test: `?auto=1&p=<set>&b=<set>&level=hard` starts a match at once

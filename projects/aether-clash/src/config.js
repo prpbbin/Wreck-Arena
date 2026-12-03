@@ -92,6 +92,7 @@ export const CONFIG = {
     PASSIVE_FACTOR: 1,     // passives have no cooldown or cost
     BURST_DAMAGE: 18,      // an ability with this much damage counts as "burst"
     SET_BUDGET: 100,
+    CALIBRATED_SET: 85,   // what every tested preset is worth after calibration (room of 15 for custom sets)
     // layer 2: dangerous combinations of tags in one set
     SYNERGY: { TIME_MELEE: 15, CONTROL_BURST: 12, STEAL_ANY: 5, DEFENSE_DEFENSE: 8 },
   },

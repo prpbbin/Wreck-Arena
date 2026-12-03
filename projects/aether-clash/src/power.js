@@ -4,13 +4,33 @@ import { CONFIG } from './config.js';
 const P = CONFIG.POWER;
 
 // score = (damage*w + control*w + mobility*w + defense*w + utility*w) * (BASE_COOLDOWN / cooldown) * (BASE_COST / cost)
+// a.calib comes from the balance test (layer 3), see calibrate() below; 1 before the first test
 export function abilityScore(a) {
+  return rawScore(a) * (a.calib ?? 1);
+}
+
+export function rawScore(a) {
   const p = a.power;
   const base = p.damage * P.W_DMG + p.control * P.W_CTRL + p.mobility * P.W_MOB + p.defense * P.W_DEF + p.utility * P.W_UTIL;
   if (a.type === 'passive') return base * P.PASSIVE_FACTOR;
   const cd = a.cooldown > 0 ? P.BASE_COOLDOWN / a.cooldown : 1;
   const cost = a.aetherCost > 0 ? P.BASE_COST / a.aetherCost : 1;
   return base * cd * cost;
+}
+
+// Layer 3 corrects layer 1. After tuning, the balance test shows every preset wins 40-60%, so the presets
+// are about equally strong. Each preset's abilities are scaled so the preset totals CALIBRATED_SET:
+// the formula keeps deciding how points are shared inside a set, the test decides what the whole set is worth.
+// sets: preset list; abilities: id -> tuned ability (without calib). Returns id -> factor.
+export function calibrate(sets, abilities) {
+  const out = {};
+  for (const s of sets) {
+    const list = [...s.abilities, s.ultimate, s.passive].map(id => abilities[id]);
+    const r = setScore(list.map(a => ({ ...a, calib: 1 })));
+    const k = Math.max(0.05, (P.CALIBRATED_SET - (r.total - r.sum)) / r.sum);
+    for (const a of list) out[a.id] = +k.toFixed(3);
+  }
+  return out;
 }
 
 const isControl = a => a.power.control > 0.5 || a.tags.includes('control');

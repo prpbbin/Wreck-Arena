@@ -20,7 +20,9 @@ function scaleDamage(obj, k) {
 }
 
 // k > 1 makes an ability stronger: more damage, a shorter cooldown
-export function applyTune(tune) {
+let CALIB = {};
+export function applyTune(tune, calib = CALIB) {
+  CALIB = calib || {};
   TUNE = tune || {};
   for (const a of RAW) {
     const k = TUNE[a.id] ?? 1;
@@ -31,10 +33,11 @@ export function applyTune(tune) {
       if (t.cooldown > 0) t.cooldown = +(t.cooldown / Math.sqrt(k)).toFixed(2);
     }
     t.tune = k;
+    t.calib = CALIB[a.id] ?? 1;
     ABILITIES[a.id] = t;
   }
 }
-applyTune(BALANCE.tune);
+applyTune(BALANCE.tune, BALANCE.calibration);
 
 export const BALANCE_DATA = BALANCE;
 

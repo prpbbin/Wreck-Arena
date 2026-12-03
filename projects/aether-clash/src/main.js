@@ -3,6 +3,7 @@ import { CONFIG } from './config.js';
 import { createMatch, stepMatch } from './match.js';
 import { loadoutOf } from './data.js';
 import { createAI, aiInput } from './ai.js';
+import { castBlock } from './abilities.js';
 import { initInput, readInput, clearInput, setPauseHandler } from './input.js';
 import { createView } from './view.js';
 import { initAudio, sfx, setMuted, isMuted } from './audio.js';
@@ -158,14 +159,24 @@ function frame(now) {
   }
 }
 
+const BUFFER_TIME = 0.25;
+const BUFFER_END = new Set(['cast', 'windup', 'ruleBroken', 'nullified']);
+let buffered = null;
+
 function tick() {
   const [me, foe] = match.fighters;
   const k = readInput(), ax = view.cameraAxes();
+  // input buffer: an ability pressed while the fighter can't act (hit, dash, punch) is kept for a short time
+  if (k.ability >= 0) buffered = { slot: k.ability, t: BUFFER_TIME };
+  else if (buffered && (buffered.t -= STEP) <= 0) buffered = null;
+  const ability = buffered ? buffered.slot : -1;
   const pin = { mx: k.fwd * ax.fx + k.right * ax.rx, mz: k.fwd * ax.fz + k.right * ax.rz,
-    jump: k.jump, dash: k.dash, punch: k.punch, ability: k.ability, charge: k.charge };
+    jump: k.jump, dash: k.dash, punch: k.punch, ability, charge: k.charge };
   const bin = aiInput(ai, match, foe, me, STEP);
   const events = [];
   stepMatch(match, [pin, bin], STEP, events);
+  // the press is used up when it did something, or when the ability itself is not available (cooldown, Aether...)
+  if (buffered && (events.some(e => e.who === me && BUFFER_END.has(e.type)) || castBlock(match, me, foe, buffered.slot))) buffered = null;
   for (const e of events) onEvent(e);
 
   // Charge hum and the "full" chime
