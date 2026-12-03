@@ -1,0 +1,17 @@
+{
+ "note": "Every asset of the game. Replace a file and keep the path, or change the path here. Paths are relative to this folder.",
+ "player": "models/fighter.vrm",
+ "bot": "models/fighter.vrm",
+ "botTint": "#ff8a9a",
+ "animations": {
+  "idle": "",
+  "run": "",
+  "jump": "",
+  "punch": "",
+  "hit": "",
+  "cast": "",
+  "charge": "",
+  "death": ""
+ },
+ "arena": ""
+}

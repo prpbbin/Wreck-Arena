@@ -1,145 +1,258 @@
-// Connects the pieces: Telegram boot, input, fixed-step simulation, view and HUD.
+// Connects the pieces: Telegram boot, settings, menus, input, fixed-step simulation, bot, view, HUD and sound.
 import { CONFIG } from './config.js';
 import { createMatch, stepMatch } from './match.js';
-import { createDummyBot, dummyBotInput } from './dummyBot.js';
-import { initInput, readInput } from './input.js';
+import { loadoutOf } from './data.js';
+import { createAI, aiInput } from './ai.js';
+import { initInput, readInput, clearInput, setPauseHandler } from './input.js';
 import { createView } from './view.js';
+import { initAudio, sfx, setMuted, isMuted } from './audio.js';
+import { initHud, updateHud, callout, banner, float, updateFloats, clearFloats } from './ui.js';
+import { initStore, openSelect, initSelectButtons, findSet } from './editor.js';
 
 const $ = s => document.querySelector(s);
 const STEP = 1 / CONFIG.SIM_HZ;
 const isTouch = matchMedia('(pointer:coarse)').matches;
 const P = window.Platform;
+const params = new URLSearchParams(location.search);
 
-let view, match, bot, running = false, acc = 0, last = 0, time = 0;
+const settings = Object.assign({ diff: 'normal', quality: 'auto', muted: false, mine: 'limitless', opp: 'random' },
+  JSON.parse(localStorage.getItem('ac_settings') || '{}'));
+const saveSettings = () => localStorage.setItem('ac_settings', JSON.stringify(settings));
+
+let view, match = null, ai = null, mode = 'menu', acc = 0, last = 0, time = 0, lastSets = null, winner = -1, chargeT = 0, wasFull = false;
 
 async function boot() {
   const local = /^(localhost|127\.|192\.168\.|10\.)/.test(location.hostname) || location.protocol === 'file:';
+  let cloud = null;
   if (P && !local) {
     const me = await P.boot({ quiet: true });
-    if (!me) return;
-    P.back(() => P.home());
+    if (!me) { $('#loading').remove(); return; }
+    cloud = P.cloud('aether-clash');
+    P.back(onBack);
   }
-  view = createView($('#gl'));
+  setMuted(settings.muted);
+  const q = settings.quality === 'auto' ? (isTouch ? 'medium' : 'high') : settings.quality;
+  view = createView($('#gl'), q);
   initInput(isTouch ? $('#ctl') : null);
+  setPauseHandler(() => mode === 'fight' ? pause() : mode === 'pause' ? resume() : null);
   if (!isTouch) $('#ctl').remove();
-  else $('#keys').remove();
+  await initStore(cloud);
+  initMenus();
 
-  match = createMatch();
-  bot = createDummyBot();
+  // a quiet arena behind the menus while the models load
+  match = createMatch([loadoutOf(findSet(settings.mine)), loadoutOf(findSet('still_world'))], 1);
+  view.setColors(match.fighters.map(f => f.loadout.color));
   view.snapCamera(match.fighters[0], match.fighters[1]);
-
-  $('#go').onclick = startMatch;
-  $('#again').onclick = startMatch;
-  $('#lib').onclick = () => (P && P.tg ? P.home() : location.reload());
-  if (new URLSearchParams(location.search).has('auto')) startMatch();
-  else $('#start').classList.remove('hide');
-
   requestAnimationFrame(frame);
+
+  const base = './assets/';
+  try {
+    const manifest = await (await fetch(base + 'manifest.json')).json();
+    await view.loadModels(manifest, base, k => { $('#loadBar').style.width = (5 + k * 95) + '%'; $('#loadTxt').textContent = 'Loading fighters… ' + Math.round(k * 100) + '%'; });
+  } catch (e) { console.warn('assets', e); }
+  $('#loading').remove();
+
+  if (params.has('auto')) {
+    const mine = findSet(params.get('p') || settings.mine), opp = findSet(params.get('b') || 'still_world');
+    startMatch(mine, opp);
+  } else showMenu();
 }
 
-function startMatch() {
-  match = createMatch();
-  bot = createDummyBot();
+// ---------- menus ----------
+
+function initMenus() {
+  const seg = (id, key, after) => {
+    const el = $(id);
+    const sync = () => el.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === settings[key]));
+    el.querySelectorAll('button').forEach(b => b.onclick = () => { settings[key] = b.dataset.v; saveSettings(); sync(); sfx.ui(); after && after(); });
+    sync();
+  };
+  seg('#diff', 'diff');
+  seg('#qual', 'quality', () => view.applyQuality(settings.quality === 'auto' ? (isTouch ? 'medium' : 'high') : settings.quality));
+  const mute = $('#mute');
+  const syncMute = () => mute.textContent = 'Sound: ' + (isMuted() ? 'off' : 'on');
+  mute.onclick = () => { initAudio(); settings.muted = !isMuted(); setMuted(settings.muted); saveSettings(); syncMute(); };
+  syncMute();
+  $('#play').onclick = () => { initAudio(); sfx.ui(); showSelect(); };
+  $('#menuLib').onclick = () => (P && P.tg ? P.home() : location.reload());
+  initSelectButtons();
+  $('#bPause').onclick = pause;
+  $('#resume').onclick = resume;
+  $('#pauseSets').onclick = () => { hideAll(); showSelect(); };
+  $('#pauseMenu').onclick = () => { hideAll(); showMenu(); };
+  $('#again').onclick = () => lastSets && startMatch(...lastSets);
+  $('#overSets').onclick = () => { hideAll(); showSelect(); };
+  $('#overMenu').onclick = () => { hideAll(); showMenu(); };
+}
+
+function hideAll() {
+  for (const id of ['#menuScr', '#selectScr', '#editorScr', '#ioScr', '#pauseScr', '#overScr', '#hud', '#ctl']) $(id)?.classList.add('hide');
+}
+
+function showMenu() { hideAll(); mode = 'menu'; $('#menuScr').classList.remove('hide'); }
+
+function showSelect() {
+  hideAll(); mode = 'menu';
+  openSelect({
+    mine: settings.mine, opp: settings.opp,
+    onBack: showMenu,
+    onFight: (mine, opp, oppChoice) => { settings.mine = mine.id; settings.opp = oppChoice; saveSettings(); startMatch(mine, opp); },
+  });
+}
+
+function onBack() {
+  if (mode === 'fight') pause();
+  else if (mode === 'pause') resume();
+  else if (!$('#ioScr').classList.contains('hide')) $('#ioScr').classList.add('hide');
+  else if (!$('#editorScr').classList.contains('hide')) $('#edBack').click();
+  else if (!$('#selectScr').classList.contains('hide')) $('#selBack').click();
+  else P.home();
+}
+
+function pause() {
+  if (mode !== 'fight') return;
+  mode = 'pause';
+  $('#pauseScr').classList.remove('hide');
+}
+function resume() {
+  if (mode !== 'pause') return;
+  mode = 'fight'; acc = 0; clearInput();
+  $('#pauseScr').classList.add('hide');
+}
+
+// ---------- the fight ----------
+
+function startMatch(mine, opp) {
+  initAudio();
+  lastSets = [mine, opp];
+  match = createMatch([loadoutOf(mine), loadoutOf(opp)]);
+  ai = createAI(params.get('level') || settings.diff, match.rng);
+  winner = -1;
+  view.setColors(match.fighters.map(f => f.loadout.color));
   view.snapCamera(match.fighters[0], match.fighters[1]);
-  $('#start').classList.add('hide');
-  $('#over').classList.add('hide');
+  hideAll(); clearFloats(); clearInput();
   $('#hud').classList.remove('hide');
   if (isTouch) $('#ctl').classList.remove('hide');
-  running = true;
-  banner(`ROUND ${match.round}`, '', CONFIG.ROUND_INTRO * 0.6);
-  window.__match = match;   // handy for testing from the console
+  initHud(match, isTouch);
+  mode = 'fight'; acc = 0;
+  banner(`ROUND ${match.round}`, `${mine.name}  vs  ${opp.name}`, CONFIG.ROUND_INTRO * 0.7);
+  sfx.round();
+  window.__match = match; window.__ai = ai;
 }
 
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - last) / 1000 || 0);
-  last = now;
-  time += dt;
+  last = now; time += dt;
   fpsMeter(dt);
 
-  if (running) {
+  if (mode === 'fight' && match) {
     acc += dt;
-    while (acc >= STEP) {
-      acc -= STEP;
-      tick();
-    }
+    let steps = 0;
+    while (acc >= STEP && steps++ < 8) { acc -= STEP; tick(); }
+    if (steps >= 8) acc = 0;
   }
-  view.render(match.fighters, dt, time);
-  if (running) hud();
+  if (match) {
+    view.render(match, dt, time, { winner: match.phase === 'outro' || match.phase === 'over' ? (match.roundResult?.winner ?? winner) : -1 });
+    if (mode === 'fight' || mode === 'pause' || mode === 'over') { updateHud(match); updateFloats(view, dt); }
+  }
 }
 
 function tick() {
   const [me, foe] = match.fighters;
-
-  // turn the camera-relative wish (forward / right) into a world direction
   const k = readInput(), ax = view.cameraAxes();
-  const pin = {
-    mx: k.fwd * ax.fx + k.right * ax.rx,
-    mz: k.fwd * ax.fz + k.right * ax.rz,
-    jump: k.jump, dash: k.dash, punch: k.punch,
-  };
-  const bin = dummyBotInput(bot, foe, me, STEP);
-
+  const pin = { mx: k.fwd * ax.fx + k.right * ax.rx, mz: k.fwd * ax.fz + k.right * ax.rz,
+    jump: k.jump, dash: k.dash, punch: k.punch, ability: k.ability, charge: k.charge };
+  const bin = aiInput(ai, match, foe, me, STEP);
   const events = [];
   stepMatch(match, [pin, bin], STEP, events);
   for (const e of events) onEvent(e);
+
+  // Charge hum and the "full" chime
+  if (me.charging && (chargeT -= STEP) <= 0) { chargeT = 0.25; sfx.charge(); }
+  const full = me.aether >= CONFIG.AETHER.MAX;
+  if (full && !wasFull) sfx.full();
+  wasFull = full;
 }
 
+const SAY = { blocked: 'BLOCKED', phase: 'PHASED', dodge: 'DODGE', autododge: 'FORESIGHT', miss: 'MISS', deflect: 'DEFLECTED',
+  nullified: 'ZERO', interrupted: 'INTERRUPTED', defused: 'DEFUSED', plant: 'BOMB', ruleBroken: 'RULE BROKEN', commandFail: 'NO EYE CONTACT', fizzle: 'MISSED' };
+
 function onEvent(e) {
-  if (e.type === 'hit') {
-    view.shake(e.shake);
-    view.spark(e.who.x, e.who.y + 1.2, e.who.z, e.heavy);
-    if (P && P.tg && e.who === match.fighters[0]) P.haptic(e.heavy ? 'heavy' : 'light');
-  } else if (e.type === 'fight') {
-    banner('FIGHT', '', 0.7);
-  } else if (e.type === 'roundEnd') {
-    const how = { ko: 'K.O.', ringout: 'RING OUT', time: 'TIME' }[e.how];
-    const who = e.winner === -1 ? 'DRAW' : e.winner === 0 ? 'YOU TAKE THE ROUND' : 'BOT TAKES THE ROUND';
-    banner(how, who, CONFIG.ROUND_OUTRO - 0.3);
-    if (e.how !== 'time') view.shake(0.35);
-  } else if (e.type === 'round') {
-    view.snapCamera(match.fighters[0], match.fighters[1]);
-    banner(`ROUND ${e.round}`, '', CONFIG.ROUND_INTRO * 0.6);
-  } else if (e.type === 'over') {
-    running = false;
-    $('#hud').classList.add('hide');
-    $('#ctl')?.classList.add('hide');
-    $('#overTitle').textContent = e.winner === 0 ? 'YOU WIN' : e.winner === 1 ? 'YOU LOSE' : 'DRAW';
-    $('#overSub').textContent = `Rounds ${match.wins[0]} : ${match.wins[1]}`;
-    $('#over').classList.remove('hide');
+  view.onEvent(e, match);
+  const who = e.who;
+  const over = (f, text, cls) => f && f.x !== undefined && float(view, f.x, (f.y || 0) + 2.2, f.z, text, cls);
+  switch (e.type) {
+    case 'hit':
+      sfx.punch(e.heavy);
+      if (e.damage > 0) over(who, Math.round(e.damage * 10) / 10, e.heavy ? 'big' : who.idx === 0 ? 'hurt' : '');
+      view.shake(e.shake || 0.06);
+      if (P && P.tg && who.idx === 0) P.haptic(e.heavy ? 'heavy' : 'light');
+      break;
+    case 'cast': callout(who, e.ab); e.ab.type === 'ultimate' ? sfx.ult() : sfx.cast(); break;
+    case 'effect': if (e.ab.effect === 'projectile') sfx.shoot(); break;
+    case 'strike': sfx.whoosh(); break;
+    case 'dash': sfx.dash(); break;
+    case 'timestop': sfx.timestop(); break;
+    case 'timeResume': sfx.resume(); break;
+    case 'domain': sfx.domain(); break;
+    case 'explode': sfx.explode(); break;
+    case 'blast': sfx.zap(); break;
+    case 'swap': sfx.clap(); break;
+    case 'reflect': sfx.reflect(); break;
+    case 'blocked': sfx.blocked(); over(who, SAY.blocked, 'info'); break;
+    case 'command': sfx.command(); over(match.fighters[1 - who.idx], e.word, 'big'); break;
+    case 'rewind': sfx.rewind(); over(who, 'REWIND', 'info'); break;
+    case 'steal': sfx.steal(); over(who, 'STOLE ' + e.ab.name.toUpperCase(), 'info'); break;
+    case 'adapt': over(e.s, 'ADAPTED: ' + e.tags.join(', '), 'info'); break;
+    case 'adapted': over(e.s, 'IMMUNE', 'info'); break;
+    case 'returnByDeath': sfx.rewind(); banner('RETURN BY DEATH', 'both fighters go back 10 seconds', 1.6); break;
+    case 'pocket': sfx.domain(); break;
+    case 'ringout': sfx.ringout(); break;
+    case 'fight': sfx.fight(); banner('FIGHT', '', 0.7); break;
+    case 'roundEnd': {
+      sfx.ko();
+      const how = { ko: 'K.O.', ringout: 'RING OUT', time: 'TIME' }[e.how];
+      const w = e.winner === -1 ? 'DRAW' : e.winner === 0 ? 'YOU TAKE THE ROUND' : 'BOT TAKES THE ROUND';
+      banner(how, w, CONFIG.ROUND_OUTRO - 0.3);
+      break;
+    }
+    case 'round': view.snapCamera(match.fighters[0], match.fighters[1]); clearFloats(); banner(`ROUND ${e.round}`, '', CONFIG.ROUND_INTRO * 0.6); sfx.round(); break;
+    case 'over': {
+      winner = e.winner;
+      mode = 'over';
+      e.winner === 0 ? sfx.win() : sfx.lose();
+      $('#ctl')?.classList.add('hide');
+      setTimeout(() => {
+        $('#hud').classList.add('hide');
+        $('#overTitle').textContent = e.winner === 0 ? 'YOU WIN' : e.winner === 1 ? 'YOU LOSE' : 'DRAW';
+        const [a, b] = match.fighters;
+        $('#overSub').textContent = `${a.loadout.name} vs ${b.loadout.name} · rounds ${match.wins[0]} : ${match.wins[1]} · bot: ${ai.level}`;
+        $('#overScr').classList.remove('hide');
+      }, 600);
+      break;
+    }
+    default: if (SAY[e.type]) over(who, SAY[e.type], 'info');
   }
 }
 
-// ---------- HUD ----------
+// ---------- frame rate: steps graphics down on slow phones ----------
 
-let bannerTimer = 0;
-function banner(text, sub, secs) {
-  const el = $('#banner');
-  el.innerHTML = '';
-  el.append(text);
-  if (sub) { const s = document.createElement('small'); s.textContent = sub; el.append(s); }
-  el.classList.add('on');
-  clearTimeout(bannerTimer);
-  bannerTimer = setTimeout(() => el.classList.remove('on'), secs * 1000);
-}
-
-function hud() {
-  match.fighters.forEach((f, i) => {
-    const w = (f.hp / CONFIG.HP_MAX) * 100 + '%';
-    $('#hp' + i).style.width = w;
-    $('#lag' + i).style.width = w;     // the white bar follows later, showing the damage just taken
-    $('#pips' + i).querySelectorAll('i').forEach((p, n) => p.classList.toggle('on', match.wins[i] > n));
-  });
-  const c = Math.ceil(match.clock);
-  $('#clock').textContent = c;
-  $('#clock').classList.toggle('low', c <= 10);
-  $('#roundNo').textContent = 'ROUND ' + match.round;
-}
-
-let fpsT = 0, fpsN = 0;
+let fpsT = 0, fpsN = 0, slow = 0;
 function fpsMeter(dt) {
   fpsT += dt; fpsN++;
-  if (fpsT >= 1) { $('#fps').textContent = Math.round(fpsN / fpsT) + ' fps'; fpsT = fpsN = 0; }
+  if (fpsT < 1) return;
+  const fps = fpsN / fpsT;
+  const el = $('#fps'); if (el) el.textContent = Math.round(fps) + ' fps';
+  fpsT = fpsN = 0;
+  if (settings.quality !== 'auto' || mode !== 'fight') return;
+  slow = fps < 45 ? slow + 1 : 0;
+  if (slow >= 3) {
+    slow = 0;
+    const cur = view.quality || (isTouch ? 'medium' : 'high');
+    const next = cur === 'high' ? 'medium' : cur === 'medium' ? 'low' : null;
+    if (next) { view.quality = next; view.applyQuality(next); }
+  }
 }
 
 boot();

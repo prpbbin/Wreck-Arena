@@ -1,0 +1,205 @@
+// A fighter's body on screen: a VRM model with animation.
+// Animation: a Mixamo clip if the manifest names one for that state (retargeted with the official
+// three-vrm loadMixamoAnimation), otherwise a procedural pose on the VRM's humanoid bones.
+// States: idle, run, jump, punch, hit, cast, charge, death, plus dash, stun and win (procedural only).
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
+import { loadMixamoAnimation } from './mixamo/loadMixamoAnimation.js';
+
+const BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'leftUpperArm', 'leftLowerArm', 'rightUpperArm', 'rightLowerArm',
+  'leftUpperLeg', 'leftLowerLeg', 'rightUpperLeg', 'rightLowerLeg', 'leftFoot', 'rightFoot', 'leftHand', 'rightHand'];
+
+export async function loadCharacter(url, { tint = null, height = 1.75, clips = {}, base = '' } = {}) {
+  const loader = new GLTFLoader();
+  loader.register(p => new VRMLoaderPlugin(p));
+  const gltf = await loader.loadAsync(url);
+  const vrm = gltf.userData.vrm;
+  VRMUtils.removeUnnecessaryVertices(gltf.scene);
+  VRMUtils.combineSkeletons?.(gltf.scene);
+  VRMUtils.rotateVRM0(vrm);
+  const v0 = vrm.meta?.metaVersion === '0';
+
+  vrm.scene.traverse(o => {
+    o.frustumCulled = false;
+    if (o.isMesh) {
+      o.castShadow = true;
+      if (tint) for (const m of [].concat(o.material)) {
+        if (m.color) m.color.multiply(new THREE.Color(tint));
+        if (m.shadeColorFactor) m.shadeColorFactor.multiply(new THREE.Color(tint));
+      }
+    }
+  });
+
+  // scale to the fighter's height
+  vrm.scene.updateMatrixWorld(true);
+  const head = vrm.humanoid.getNormalizedBoneNode('head');
+  const hy = head ? head.getWorldPosition(new THREE.Vector3()).y + 0.12 : 1.6;
+  const scale = height / hy;
+  vrm.scene.scale.setScalar(scale);
+
+  const root = new THREE.Group();
+  root.add(vrm.scene);
+
+  const bone = {};
+  for (const b of BONES) bone[b] = vrm.humanoid.getNormalizedBoneNode(b);
+  const rest = {};
+  for (const b of BONES) if (bone[b]) rest[b] = bone[b].quaternion.clone();
+  const hipsY = bone.hips ? bone.hips.position.y : 0.9;
+
+  // Mixamo clips, if given
+  const mixer = new THREE.AnimationMixer(vrm.scene);
+  const actions = {};
+  for (const [state, file] of Object.entries(clips)) {
+    if (!file) continue;
+    try {
+      const clip = await loadMixamoAnimation(base + file, vrm);
+      actions[state] = mixer.clipAction(clip);
+      if (state === 'punch' || state === 'hit' || state === 'cast' || state === 'death' || state === 'jump') {
+        actions[state].setLoop(THREE.LoopOnce); actions[state].clampWhenFinished = true;
+      }
+    } catch (e) { console.warn('animation not loaded:', file, e); }
+  }
+
+  return new Character({ vrm, root, bone, rest, hipsY, mixer, actions, v0, scale });
+}
+
+const tmpE = new THREE.Euler(), tmpQ = new THREE.Quaternion();
+
+class Character {
+  constructor(o) {
+    Object.assign(this, o);
+    this.state = 'idle'; this.stateT = 0; this.phase = 0; this.current = null;
+    this.pose = {};   // smoothed target euler per bone
+    this.fallT = 0;
+  }
+
+  // f: the fighter (state from the simulation), info: extra flags from the view
+  update(f, dt, info) {
+    const st = this.pick(f, info);
+    if (st !== this.state) { this.state = st; this.stateT = 0; }
+    this.stateT += dt;
+    const sp = Math.hypot(f.vx, f.vz);
+    this.phase += dt * (4 + sp * 1.4);
+
+    // a Mixamo clip for this state?
+    const act = this.actions[st] || (st === 'dash' || st === 'stun' ? null : null);
+    if (act) {
+      if (this.current !== act) {
+        act.reset().play();
+        if (this.current) this.current.crossFadeTo(act, 0.15, false);
+        this.current = act;
+      }
+      this.mixer.update(dt);
+    } else {
+      if (this.current) { this.current.fadeOut(0.15); this.current = null; }
+      this.mixer.update(dt);
+      this.procedural(f, st, dt, sp, info);
+    }
+
+    // knocked out: fall on the back
+    const down = st === 'death';
+    this.fallT = Math.max(0, Math.min(1, this.fallT + (down ? dt * 3 : -dt * 4)));
+    this.root.rotation.x = -this.fallT * Math.PI / 2 * 0.92;
+    this.root.position.y = this.fallT * 0.25;
+    this.vrm.update(dt);
+  }
+
+  pick(f, info) {
+    if (f.hp <= 0 || info.ko) return 'death';
+    if (info.win) return 'win';
+    if (f.hitstun > 0 && f.st.stun > 0) return 'stun';
+    if (f.hitstun > 0) return 'hit';
+    if (f.cast || f.multi) return 'cast';
+    if (f.charging) return 'charge';
+    if (f.attack) return 'punch';
+    if (f.dash > 0 || f.rush) return 'dash';
+    if (!f.grounded) return 'jump';
+    if (Math.hypot(f.vx, f.vz) > 1.2) return 'run';
+    return 'idle';
+  }
+
+  // target rotations (radians) per bone; mirrored for the right side; VRM 0.x flips x and z
+  procedural(f, st, dt, sp, info) {
+    const t = this.stateT, ph = this.phase, P = {};
+    const set = (b, x = 0, y = 0, z = 0) => { P[b] = [x, y, z]; };
+    const arms = (ux, uy, uz, lx, ly, lz) => {
+      set('leftUpperArm', ux, -uy, -uz); set('rightUpperArm', ux, uy, uz);
+      set('leftLowerArm', lx, -ly, -lz); set('rightLowerArm', lx, ly, lz);
+    };
+    let hipsDy = 0;
+    const breathe = Math.sin(ph * 0.5) * 0.03;
+
+    // guard: fists up in front
+    arms(0, 0.7, 1.05, 0, 2.0, 0);
+    set('spine', 0.08 + breathe, 0, 0); set('chest', 0.05, 0, 0); set('head', -0.05, 0, 0);
+    set('leftUpperLeg', -0.15, 0, -0.06); set('rightUpperLeg', 0.1, 0, 0.06);
+    set('leftLowerLeg', 0.25, 0, 0); set('rightLowerLeg', 0.2, 0, 0);
+    hipsDy = -0.04 + breathe * 0.3;
+
+    if (st === 'run') {
+      const s = Math.sin(ph), k = Math.min(1, sp / 7);
+      set('leftUpperLeg', -s * 0.8 * k, 0, -0.04); set('rightUpperLeg', s * 0.8 * k, 0, 0.04);
+      set('leftLowerLeg', (0.3 + Math.max(0, s) * 1.1) * k + 0.1, 0, 0); set('rightLowerLeg', (0.3 + Math.max(0, -s) * 1.1) * k + 0.1, 0, 0);
+      set('spine', 0.18 * k + 0.08, -s * 0.12, 0);
+      set('leftUpperArm', 0, -0.7 - s * 0.5, -1.15); set('rightUpperArm', 0, 0.7 - s * 0.5, 1.15);
+      hipsDy = -Math.abs(Math.cos(ph)) * 0.05 * k;
+    } else if (st === 'jump') {
+      set('leftUpperLeg', -0.9, 0, -0.05); set('rightUpperLeg', -0.3, 0, 0.05);
+      set('leftLowerLeg', 1.4, 0, 0); set('rightLowerLeg', 0.8, 0, 0);
+      arms(0, 0.3, 0.6, 0, 1.6, 0);
+    } else if (st === 'punch') {
+      const i = f.attack ? f.attack.i : 0, right = i !== 1;
+      const ext = Math.min(1, t / 0.08);
+      const side = right ? 'right' : 'left', s = right ? 1 : -1;
+      P[side + 'UpperArm'] = [0, s * (0.7 + ext * 0.85), s * (1.05 - ext * 0.95)];
+      P[side + 'LowerArm'] = [0, s * (2.0 - ext * 1.9), 0];
+      set('chest', 0.05, s * 0.45 * ext, 0); set('spine', 0.15, s * 0.2 * ext, 0);
+      if (i === 2) { set('leftUpperLeg', -0.5, 0, 0); set('leftLowerLeg', 0.6, 0, 0); }
+    } else if (st === 'hit') {
+      arms(0, -0.2, 0.7, 0, 0.6, 0);
+      set('spine', -0.35, 0, 0.1); set('head', -0.35, 0, 0); set('chest', -0.15, 0, 0);
+    } else if (st === 'stun') {
+      arms(0, 0, 1.3, 0, 0.2, 0);
+      set('head', 0.3, Math.sin(ph * 2) * 0.4, Math.cos(ph * 2) * 0.2); set('spine', 0.2, 0, Math.sin(ph) * 0.1);
+      set('leftLowerLeg', 0.5, 0, 0); set('rightLowerLeg', 0.5, 0, 0); hipsDy = -0.1;
+    } else if (st === 'cast') {
+      arms(0, 1.35, 0.15, 0, 0.15, 0);
+      set('spine', 0.12, 0, 0); set('head', 0, 0, 0);
+      set('leftUpperLeg', -0.45, 0, -0.1); set('rightUpperLeg', 0.3, 0, 0.1); set('leftLowerLeg', 0.5, 0, 0);
+    } else if (st === 'charge') {
+      arms(0, 0.25, 0.85, 0, 0.5, 0);
+      set('spine', -0.12, 0, 0); set('head', -0.3, 0, 0);
+      set('leftUpperLeg', -0.35, 0, -0.25); set('rightUpperLeg', -0.35, 0, 0.25);
+      set('leftLowerLeg', 0.7, 0, 0); set('rightLowerLeg', 0.7, 0, 0);
+      hipsDy = -0.14 + Math.sin(ph * 3) * 0.01;
+    } else if (st === 'dash') {
+      arms(0, -0.7, 1.0, 0, 0.3, 0);
+      set('spine', 0.55, 0, 0); set('head', -0.3, 0, 0);
+      set('leftUpperLeg', -0.6, 0, 0); set('rightUpperLeg', 0.5, 0, 0); set('rightLowerLeg', 0.9, 0, 0);
+    } else if (st === 'win') {
+      set('rightUpperArm', 0, 0.2, -1.25); set('rightLowerArm', 0, 0.3, 0);
+      set('leftUpperArm', 0, -0.4, -1.1); set('leftLowerArm', 0, -1.6, 0);
+      set('spine', -0.1, 0, 0); set('head', -0.15, 0, 0);
+    } else if (st === 'death') {
+      arms(0, 0, 0.3, 0, 0, 0);
+      set('head', -0.3, 0.5, 0);
+    }
+
+    // smooth toward the target pose and write it to the bones
+    const k = Math.min(1, dt * (st === 'punch' || st === 'hit' ? 30 : 14));
+    for (const b of BONES) {
+      const node = this.bone[b]; if (!node) continue;
+      const tgt = P[b] || [0, 0, 0];
+      const cur = this.pose[b] || (this.pose[b] = [0, 0, 0]);
+      for (let a = 0; a < 3; a++) cur[a] += (tgt[a] - cur[a]) * k;
+      const sx = this.v0 ? -1 : 1;
+      tmpE.set(cur[0] * sx, cur[1], cur[2] * sx);
+      tmpQ.setFromEuler(tmpE);
+      node.quaternion.copy(this.rest[b]).multiply(tmpQ);
+    }
+    if (this.bone.hips) this.bone.hips.position.y = this.hipsY + hipsDy;
+  }
+
+  dispose() { VRMUtils.deepDispose(this.vrm.scene); }
+}

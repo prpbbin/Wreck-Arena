@@ -1,0 +1,1 @@
+{ "note": "Written by tools/balance-test.mjs. tune: per-ability multiplier for damage and healing (cooldown is divided by its square root).", "tune": {}, "scores": {}, "winRates": {} }
