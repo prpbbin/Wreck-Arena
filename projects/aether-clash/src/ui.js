@@ -33,7 +33,8 @@ export function initHud(m, isTouch) {
     hint.innerHTML = 'J punch · Space jump<br>Shift dash · hold C charge';
     bar.append(hint);
   }
-  touch = [0, 1, 2, 3].map(i => $('#bA' + i));
+  // on desktop the touch controls are removed from the page, so these are null
+  touch = isTouch ? [0, 1, 2, 3].map(i => $('#bA' + i)) : [];
   lastLabels = [];
   for (const el of [...abar, ...touch]) el.style.setProperty('--c', p.loadout.color);
 }
