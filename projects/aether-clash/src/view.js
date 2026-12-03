@@ -22,15 +22,15 @@ export function createView(canvas, quality = 'medium') {
   let Q = QUALITY[quality] || QUALITY.medium;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: Q.aa, powerPreference: 'high-performance' });
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMapping = THREE.NoToneMapping; // flat colors, as in a drawing
   renderer.toneMappingExposure = 1.05;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0x0b0f24, 35, 110);
+  scene.fog = new THREE.Fog(0xf2b8a8, 45, 140);
   const camera = new THREE.PerspectiveCamera(CAM.FOV, 1, 0.1, 300);
 
   scene.add(makeSky());
-  const hemi = new THREE.HemisphereLight(0xa8b8ff, 0x201238, 1.0);
+  const hemi = new THREE.HemisphereLight(0xdfe6ff, 0x7a5a70, 1.3);
   scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff1dd, 2.3);
   sun.position.set(9, 18, 7);
@@ -196,23 +196,46 @@ const glow = (color, opacity = 1) => new THREE.MeshBasicMaterial({ color, transp
 
 // ---------- sky and arena ----------
 
+// Anime look: flat "cel" shading in 3 tones plus dark outlines, like a drawn picture.
+const TOON_STEPS = (() => {
+  const t = new THREE.DataTexture(new Uint8Array([90, 170, 255]), 3, 1, THREE.RedFormat);
+  t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true;
+  return t;
+})();
+const toon = (color, extra = {}) => new THREE.MeshToonMaterial({ color, gradientMap: TOON_STEPS, ...extra });
+const INK = new THREE.MeshBasicMaterial({ color: 0x1a1426, side: THREE.BackSide });
+// "inverted hull" outline: a slightly bigger copy, drawn only from the back, in ink color
+function inked(mesh, w = 0.06) {
+  const o = new THREE.Mesh(mesh.geometry, INK);
+  mesh.geometry.computeBoundingSphere();
+  o.scale.setScalar(1 + w / Math.max(0.2, mesh.geometry.boundingSphere.radius));
+  mesh.add(o);
+  return mesh;
+}
+
 function makeSky() {
   const geo = new THREE.SphereGeometry(200, 32, 16);
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
     vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
     fragmentShader: `varying vec3 p;
-      float h(vec3 q){ return fract(sin(dot(q, vec3(12.9898,78.233,37.719))) * 43758.5453); }
+      float h(vec2 q){ return fract(sin(dot(q, vec2(12.9898,78.233))) * 43758.5453); }
+      float n2(vec2 q){ vec2 i = floor(q), f = fract(q); f = f*f*(3.-2.*f);
+        return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
       void main(){
         vec3 n = normalize(p); float y = n.y;
-        vec3 top = vec3(0.05,0.07,0.2), mid = vec3(0.34,0.17,0.42), low = vec3(0.02,0.03,0.1);
-        vec3 c = y > 0. ? mix(mid, top, smoothstep(0., .55, y)) : mix(mid, low, smoothstep(0., .35, -y));
-        // a soft nebula band
-        c += vec3(0.25,0.12,0.35) * smoothstep(0.35, 0., abs(y - 0.18 + 0.1*sin(n.x*3.))) * 0.35;
-        // stars
-        vec3 g = floor(n * 220.);
-        float s = step(0.9965, h(g)) * smoothstep(0.05, 0.3, y);
-        c += vec3(s);
+        // anime sunset: deep blue on top, pink and gold near the horizon
+        vec3 c = mix(vec3(1.0,0.72,0.45), vec3(0.98,0.55,0.62), smoothstep(0.0, 0.12, y));
+        c = mix(c, vec3(0.45,0.5,0.95), smoothstep(0.1, 0.38, y));
+        c = mix(c, vec3(0.16,0.2,0.55), smoothstep(0.38, 0.9, y));
+        if (y < 0.) c = mix(vec3(1.0,0.72,0.45), vec3(0.55,0.38,0.6), smoothstep(0., .3, -y));
+        // big drawn clouds: noise cut into hard steps (no soft gradient, like a painting)
+        vec2 uv = vec2(atan(n.z, n.x) * 2.2, y * 7.);
+        float cl = n2(uv * 1.3) * .6 + n2(uv * 3.1) * .3 + n2(uv * 7.) * .1;
+        cl *= smoothstep(0.02, 0.15, y) * smoothstep(0.6, 0.25, y);
+        float body = step(0.42, cl), lit = step(0.52, cl);
+        vec3 cloud = mix(vec3(0.95,0.6,0.7), vec3(1.0,0.93,0.85), lit);
+        c = mix(c, cloud, body);
         gl_FragColor = vec4(c, 1.);
       }`,
   });
@@ -223,82 +246,108 @@ function makeArena() {
   const g = new THREE.Group();
   const R = CONFIG.ARENA_RADIUS;
 
+  // the floor texture is drawn like a manga background: big stone slabs, ink lines, cracks
   const cv = document.createElement('canvas');
   cv.width = cv.height = 1024;
   const x = cv.getContext('2d');
-  const grd = x.createRadialGradient(512, 512, 40, 512, 512, 512);
-  grd.addColorStop(0, '#454a78'); grd.addColorStop(0.7, '#2a2e58'); grd.addColorStop(1, '#1b1e3e');
-  x.fillStyle = grd; x.fillRect(0, 0, 1024, 1024);
-  // stone tiles
-  x.strokeStyle = 'rgba(10,12,30,.55)'; x.lineWidth = 3;
-  for (let r = 90; r < 512; r += 70) {
-    x.beginPath(); x.arc(512, 512, r, 0, Math.PI * 2); x.stroke();
-    const n = Math.round(r / 22);
+  x.fillStyle = '#d9cbb4'; x.fillRect(0, 0, 1024, 1024);
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const ring = [0, 120, 230, 340, 430, 512];
+  for (let k = 0; k < ring.length - 1; k++) {
+    const r0 = ring[k], r1 = ring[k + 1], n = k === 0 ? 1 : 6 + k * 5;
     for (let i = 0; i < n; i++) {
-      const a = i / n * Math.PI * 2 + r;
-      x.beginPath(); x.moveTo(512 + Math.cos(a) * r, 512 + Math.sin(a) * r); x.lineTo(512 + Math.cos(a) * (r + 70), 512 + Math.sin(a) * (r + 70)); x.stroke();
+      const a0 = i / n * Math.PI * 2 + k * 0.3, a1 = (i + 1) / n * Math.PI * 2 + k * 0.3;
+      x.beginPath(); x.arc(512, 512, r1, a0, a1); x.arc(512, 512, r0, a1, a0, true); x.closePath();
+      const l = 76 + rnd() * 10;
+      x.fillStyle = `hsl(${32 + rnd() * 10}, ${22 + rnd() * 10}%, ${l}%)`; x.fill();
+      x.strokeStyle = '#4a3b33'; x.lineWidth = 5; x.stroke();
     }
   }
-  // glowing rune circle
-  x.strokeStyle = 'rgba(111,224,255,.6)'; x.lineWidth = 5;
-  x.beginPath(); x.arc(512, 512, 70, 0, Math.PI * 2); x.stroke();
-  x.lineWidth = 2; x.strokeStyle = 'rgba(111,224,255,.3)';
-  x.beginPath(); x.arc(512, 512, 330, 0, Math.PI * 2); x.stroke();
-  for (let i = 0; i < 6; i++) {
-    const a = i / 6 * Math.PI * 2;
-    x.beginPath(); x.moveTo(512 + Math.cos(a) * 70, 512 + Math.sin(a) * 70); x.lineTo(512 + Math.cos(a + 1.05) * 330, 512 + Math.sin(a + 1.05) * 330); x.stroke();
+  // cracks
+  x.strokeStyle = 'rgba(74,59,51,.7)'; x.lineWidth = 2;
+  for (let i = 0; i < 40; i++) {
+    let px = rnd() * 1024, py = rnd() * 1024;
+    x.beginPath(); x.moveTo(px, py);
+    for (let j = 0; j < 4; j++) { px += (rnd() - 0.5) * 60; py += (rnd() - 0.5) * 60; x.lineTo(px, py); }
+    x.stroke();
+  }
+  // a painted seal in the middle
+  x.strokeStyle = '#c0392b'; x.lineWidth = 10;
+  x.beginPath(); x.arc(512, 512, 95, 0, Math.PI * 2); x.stroke();
+  x.lineWidth = 5; x.beginPath(); x.arc(512, 512, 70, 0, Math.PI * 2); x.stroke();
+  for (let i = 0; i < 3; i++) {
+    const a = i / 3 * Math.PI * 2 - Math.PI / 2;
+    x.beginPath(); x.moveTo(512 + Math.cos(a) * 70, 512 + Math.sin(a) * 70);
+    x.lineTo(512 + Math.cos(a + 2.1) * 70, 512 + Math.sin(a + 2.1) * 70); x.stroke();
   }
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
 
-  const top = new THREE.Mesh(new THREE.CircleGeometry(R, 96), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 }));
+  // a real 3D platform: a thick stone disk, a lower step, and the rock under it
+  const top = new THREE.Mesh(new THREE.CircleGeometry(R, 96), toon(0xffffff, { map: tex }));
   top.rotation.x = -Math.PI / 2; top.receiveShadow = true;
   g.add(top);
-  const side = new THREE.Mesh(new THREE.CylinderGeometry(R, R * 0.72, 3, 96, 1, true), new THREE.MeshStandardMaterial({ color: 0x252850, roughness: 0.9 }));
-  side.position.y = -1.5; g.add(side);
-  const under = new THREE.Mesh(new THREE.ConeGeometry(R * 0.72, 7, 40), new THREE.MeshStandardMaterial({ color: 0x191b36, roughness: 1, flatShading: true }));
-  under.position.y = -6.5; under.rotation.x = Math.PI; g.add(under);
-  const rimMat = glow(0x6fe0ff);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(R, 0.08, 8, 160), rimMat);
-  rim.rotation.x = Math.PI / 2; rim.position.y = 0.03; g.add(rim);
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 1.2, 64, 1, true), toon(0xa48a78));
+  wall.position.y = -0.6; g.add(wall);
+  const step = inked(new THREE.Mesh(new THREE.CylinderGeometry(R + 1.4, R + 1.8, 1, 64), toon(0x8c7466)), 0.08);
+  step.position.y = -1.7; step.receiveShadow = true; g.add(step);
+  const under = inked(new THREE.Mesh(new THREE.ConeGeometry(R + 1.6, 10, 12), toon(0x6d5a62)), 0.1);
+  under.position.y = -7.2; under.rotation.x = Math.PI; g.add(under);
+  const edge = new THREE.Mesh(new THREE.TorusGeometry(R, 0.12, 6, 128), new THREE.MeshBasicMaterial({ color: 0x2a1e24 }));
+  edge.rotation.x = Math.PI / 2; edge.position.y = 0.02; g.add(edge);
+  const rimMat = glow(0xffe08a);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(R - 0.35, 0.05, 6, 160), rimMat);
+  rim.rotation.x = Math.PI / 2; rim.position.y = 0.04; g.add(rim);
 
-  // pillars around the ring (outside it, only for the look)
-  const pilMat = new THREE.MeshStandardMaterial({ color: 0x30345e, roughness: 0.8, flatShading: true });
-  const capMat = glow(0x9a7aff);
-  for (let i = 0; i < 8; i++) {
-    const a = i / 8 * Math.PI * 2 + Math.PI / 8, d = R + 4.5;
-    const h = 5 + (i % 3) * 1.6;
-    const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.75, h, 6), pilMat);
-    pil.position.set(Math.cos(a) * d, h / 2 - 4, Math.sin(a) * d);
-    pil.rotation.z = (i % 2 ? 1 : -1) * 0.06;
-    g.add(pil);
-    const cap = new THREE.Mesh(new THREE.OctahedronGeometry(0.4, 0), capMat);
-    cap.position.set(pil.position.x, h - 3.3, pil.position.z);
-    g.add(cap);
+  // stone posts with rope and paper charms around the edge (outside the fighting floor)
+  const postMat = toon(0x8a6f63), ropeMat = toon(0xf3e6c8), charmMat = toon(0xfff8ec);
+  const posts = [];
+  for (let i = 0; i < 12; i++) {
+    const a = i / 12 * Math.PI * 2, d = R + 1.0;
+    const h = i % 3 === 0 ? 3.4 : 1.6;
+    const post = inked(new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, h, 6), postMat), 0.06);
+    post.position.set(Math.cos(a) * d, h / 2 - 1.2, Math.sin(a) * d);
+    post.castShadow = true; g.add(post); posts.push(post);
+  }
+  for (let i = 0; i < 12; i++) {
+    const a = posts[i].position, b = posts[(i + 1) % 12].position;
+    const mid = new THREE.Vector3((a.x + b.x) / 2, 0.15, (a.z + b.z) / 2);
+    const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(a.x, 0.35, a.z), mid, new THREE.Vector3(b.x, 0.35, b.z));
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.06, 5), ropeMat));
+    const charm = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.5), charmMat);
+    charm.material.side = THREE.DoubleSide;
+    charm.position.set(mid.x, -0.05, mid.z); charm.lookAt(0, -0.05, 0);
+    g.add(charm);
   }
 
-  // floating rocks
-  const rockMat = new THREE.MeshStandardMaterial({ color: 0x2b2e55, roughness: 1, flatShading: true });
-  const rockGeo = new THREE.IcosahedronGeometry(1, 0);
-  let seed = 7;
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  // floating islands with grass on top and old stone columns
+  const grassMat = toon(0x7cc36a), rockMat = toon(0x7d6670), colMat = toon(0xe6dccb);
   const rocks = [];
-  for (let i = 0; i < 30; i++) {
-    const m = new THREE.Mesh(rockGeo, rockMat);
-    const a = rnd() * Math.PI * 2, d = R + 9 + rnd() * 45, sc = 0.6 + rnd() * 3.2;
-    m.position.set(Math.cos(a) * d, -5 - rnd() * 18 + (d > 30 ? rnd() * 16 : 0), Math.sin(a) * d);
-    m.scale.set(sc, sc * (0.6 + rnd()), sc);
-    m.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
-    m.userData.bob = rnd() * 6;
-    g.add(m); rocks.push(m);
+  for (let i = 0; i < 14; i++) {
+    const a = i / 14 * Math.PI * 2 + rnd() * 0.3, d = R + 12 + rnd() * 30, sc = 1.4 + rnd() * 3;
+    const isle = new THREE.Group();
+    const rock = inked(new THREE.Mesh(new THREE.ConeGeometry(1, 2.2, 7), rockMat), 0.06);
+    rock.rotation.x = Math.PI; rock.position.y = -1.1; isle.add(rock);
+    const grass = inked(new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1, 0.3, 7), grassMat), 0.05);
+    isle.add(grass);
+    if (rnd() < 0.5) {
+      const col = inked(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 1.4 + rnd(), 6), colMat), 0.04);
+      col.position.set((rnd() - 0.5) * 0.8, 0.8, (rnd() - 0.5) * 0.8); isle.add(col);
+    }
+    isle.scale.setScalar(sc);
+    isle.position.set(Math.cos(a) * d, -6 + rnd() * 14, Math.sin(a) * d);
+    isle.rotation.y = rnd() * 6;
+    isle.userData.bob = rnd() * 6;
+    g.add(isle); rocks.push(isle);
   }
 
   // the four crystals of the match (bombs, frogs and swap targets)
-  const crystalMat = new THREE.MeshStandardMaterial({ color: 0x7ab8ff, emissive: 0x2a5aff, emissiveIntensity: 0.8, roughness: 0.2, flatShading: true });
-  const bombMat = new THREE.MeshStandardMaterial({ color: 0xff9a3a, emissive: 0xff5a1a, emissiveIntensity: 1.6, roughness: 0.2, flatShading: true });
+  const crystalMat = toon(0x7ab8ff, { emissive: 0x2a5aff, emissiveIntensity: 0.6 });
+  const bombMat = toon(0xff9a3a, { emissive: 0xff5a1a, emissiveIntensity: 1.4 });
   const crystals = [0, 1, 2, 3].map(() => {
     const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), crystalMat);
-    c.scale.y = 1.7; c.castShadow = true; g.add(c); return c;
+    c.scale.y = 1.7; c.castShadow = true; inked(c, 0.05); g.add(c); return c;
   });
 
   let model = null;
@@ -314,7 +363,7 @@ function makeArena() {
         c.material = p.bomb !== null && p.bomb !== undefined ? bombMat : crystalMat;
       });
       for (const r of rocks) r.position.y += Math.sin(time * 0.6 + r.userData.bob) * 0.002;
-      rimMat.color.setHSL(0.53 + Math.sin(time * 0.7) * 0.03, 1, 0.65);
+      rimMat.color.setHSL(0.12 + Math.sin(time * 0.7) * 0.02, 1, 0.7);
     },
     async loadModel(url) {
       const gl = await new GLTFLoader().loadAsync(url);
@@ -324,7 +373,7 @@ function makeArena() {
       model.scale.setScalar(k);
       model.position.y = -box.max.y * k;
       model.traverse(o => { if (o.isMesh) o.receiveShadow = true; });
-      top.visible = side.visible = under.visible = false;
+      top.visible = wall.visible = step.visible = under.visible = false;
       g.add(model);
     },
   };
