@@ -42,12 +42,12 @@ export function setScore(abilities) {
   const sum = items.reduce((s, x) => s + x.score, 0);
   const has = tag => abilities.some(a => a.tags.includes(tag));
   const penalties = [];
-  if (has('time') && has('melee')) penalties.push({ why: 'time + melee', points: P.SYNERGY.TIME_MELEE });
-  if (abilities.some(isControl) && abilities.some(isBurst)) penalties.push({ why: 'control + burst', points: P.SYNERGY.CONTROL_BURST });
+  if (has('time') && has('melee')) penalties.push({ why: 'время + ближний бой', points: P.SYNERGY.TIME_MELEE });
+  if (abilities.some(isControl) && abilities.some(isBurst)) penalties.push({ why: 'контроль + взрывной урон', points: P.SYNERGY.CONTROL_BURST });
   const steals = abilities.filter(a => a.tags.includes('steal') && a.effect !== 'page').length;
-  if (steals) penalties.push({ why: 'steal', points: P.SYNERGY.STEAL_ANY * steals });
+  if (steals) penalties.push({ why: 'кража', points: P.SYNERGY.STEAL_ANY * steals });
   const defs = abilities.filter(a => a.tags.includes('defense')).length;
-  if (defs >= 2) penalties.push({ why: `defense x${defs}`, points: P.SYNERGY.DEFENSE_DEFENSE * (defs - 1) });
+  if (defs >= 2) penalties.push({ why: `защита ×${defs}`, points: P.SYNERGY.DEFENSE_DEFENSE * (defs - 1) });
   const pen = penalties.reduce((s, x) => s + x.points, 0);
   const total = sum + pen;
   return { items, sum, penalties, total, budget: P.SET_BUDGET, over: Math.max(0, total - P.SET_BUDGET) };

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ru">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
@@ -94,7 +94,9 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;transition
 .bt{position:absolute;border-radius:50%;border:2px solid rgba(255,255,255,.3);background:rgba(10,16,40,.6);display:flex;flex-direction:column;align-items:center;justify-content:center;
   font:700 10px Onest,sans-serif;text-align:center;line-height:1.05;overflow:hidden;--cd:0;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
 .bt::after{content:'';position:absolute;left:0;right:0;bottom:0;height:calc(var(--cd) * 100%);background:rgba(0,0,0,.6);pointer-events:none}
-.bt span{position:relative;z-index:1;padding:0 4px;max-width:100%;overflow:hidden}
+.bt span{position:relative;z-index:1;padding:0 4px;max-width:100%;overflow:hidden;hyphens:auto;overflow-wrap:anywhere}
+body.touch #call0{left:calc(92px + var(--li))}
+#bJump span{font-size:9px}
 .bt em{position:relative;z-index:1;font-style:normal;font-size:8px;color:var(--mute)}
 .bt.down{transform:scale(.9);background:rgba(111,224,255,.35)}
 .bt.no{opacity:.4}.bt.ready{border-color:var(--c,var(--aether))}
@@ -177,14 +179,14 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;transition
 <div id="hud" class="hide">
   <div id="top">
     <div class="side l">
-      <div class="name H">YOU <span class="pips" id="pips0"><i></i><i></i></span> <em id="set0"></em></div>
+      <div class="name H">ТЫ <span class="pips" id="pips0"><i></i><i></i></span> <em id="set0"></em></div>
       <div class="bar"><i class="lag" id="lag0"></i><i class="hp" id="hp0"></i></div>
       <div class="bar ae" id="aeb0"><i class="a" id="ae0"></i><b></b></div>
       <div class="chips" id="chips0"></div>
     </div>
-    <div><div id="clock" class="H">99</div><div id="roundNo" class="H">ROUND 1</div></div>
+    <div><div id="clock" class="H">99</div><div id="roundNo" class="H">РАУНД 1</div></div>
     <div class="side r">
-      <div class="name H"><em id="set1"></em> <span class="pips" id="pips1"><i></i><i></i></span> BOT</div>
+      <div class="name H"><em id="set1"></em> <span class="pips" id="pips1"><i></i><i></i></span> БОТ</div>
       <div class="bar"><i class="lag" id="lag1"></i><i class="hp" id="hp1"></i></div>
       <div class="bar ae" id="aeb1"><i class="a" id="ae1"></i><b></b></div>
       <div class="chips" id="chips1"></div>
@@ -204,34 +206,34 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;transition
   <div id="stickZone"></div>
   <div id="stick"><i></i></div>
   <div class="bt" id="bPunch" data-b="punch"><span>J</span></div>
-  <div class="bt" id="bJump" data-b="jump"><span>JUMP</span></div>
-  <div class="bt" id="bDash" data-b="dash"><span>DASH</span></div>
+  <div class="bt" id="bJump" data-b="jump"><span>ПРЫЖОК</span></div>
+  <div class="bt" id="bDash" data-b="dash"><span>РЫВОК</span></div>
   <div class="bt" id="bA0" data-b="a0"><span></span><em>K</em></div>
   <div class="bt" id="bA1" data-b="a1"><span></span><em>L</em></div>
   <div class="bt" id="bA2" data-b="a2"><span></span><em>I</em></div>
-  <div class="bt" id="bA3" data-b="a3"><span>ULT</span><em>U</em></div>
-  <div class="bt" id="bCharge" data-b="charge" data-hold="1"><span>CHARGE</span><em>hold</em></div>
+  <div class="bt" id="bA3" data-b="a3"><span>УЛЬТ</span><em>U</em></div>
+  <div class="bt" id="bCharge" data-b="charge" data-hold="1"><span>ЗАРЯД</span><em>держать</em></div>
 </div>
 
 <div id="menuScr" class="screen hide">
-  <div class="tag H">1 vs 1 · anime-inspired abilities</div>
+  <div class="tag H">1 на 1 · способности по мотивам аниме</div>
   <h1 class="H">AETHER CLASH</h1>
-  <p>Every ability runs on one energy, Aether. Knock the bot out or off the ring. Best of three rounds.</p>
-  <div class="row"><span class="note">BOT</span><div class="seg" id="diff"><button data-v="normal">Normal</button><button data-v="hard">Hard</button><button data-v="insane">Insane</button></div></div>
-  <div class="row"><span class="note">GRAPHICS</span><div class="seg" id="qual"><button data-v="auto">Auto</button><button data-v="low">Low</button><button data-v="medium">Medium</button><button data-v="high">High</button></div>
-    <button class="btn ghost small" id="mute">Sound: on</button></div>
-  <button class="btn" id="play">PLAY</button>
-  <button class="btn ghost" id="menuLib">LIBRARY</button>
+  <p>Все способности работают на одной энергии — Эфире. Нокаутируй бота или выбей его с ринга. Матч до двух побед из трёх раундов.</p>
+  <div class="row"><span class="note">БОТ</span><div class="seg" id="diff"><button data-v="normal">Нормально</button><button data-v="hard">Сложно</button><button data-v="insane">Безумно</button></div></div>
+  <div class="row"><span class="note">ГРАФИКА</span><div class="seg" id="qual"><button data-v="auto">Авто</button><button data-v="low">Низкая</button><button data-v="medium">Средняя</button><button data-v="high">Высокая</button></div>
+    <button class="btn ghost small" id="mute">Звук: вкл</button></div>
+  <button class="btn" id="play">ИГРАТЬ</button>
+  <button class="btn ghost" id="menuLib">БИБЛИОТЕКА</button>
 </div>
 
 <div id="selectScr" class="screen hide">
   <div class="topbar">
-    <button class="btn ghost small" id="selBack">‹ Back</button>
-    <div class="seg" id="selTab"><button data-v="preset" class="on">20 sets</button><button data-v="custom">My sets</button></div>
+    <button class="btn ghost small" id="selBack">‹ Назад</button>
+    <div class="seg" id="selTab"><button data-v="preset" class="on">20 сетов</button><button data-v="custom">Мои сеты</button></div>
     <div class="grow"></div>
-    <span class="note">Bot plays</span>
+    <span class="note">Бот играет за</span>
     <select id="oppSel"></select>
-    <button class="btn small" id="fight">FIGHT</button>
+    <button class="btn small" id="fight">В БОЙ</button>
   </div>
   <div class="panes">
     <div class="pane" id="setList"></div>
@@ -241,11 +243,11 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;transition
 
 <div id="editorScr" class="screen hide">
   <div class="topbar">
-    <button class="btn ghost small" id="edBack">‹ Back</button>
-    <input id="edName" maxlength="28" placeholder="Set name">
+    <button class="btn ghost small" id="edBack">‹ Назад</button>
+    <input id="edName" maxlength="28" placeholder="Название сета">
     <div class="grow"></div>
-    <button class="btn ghost small" id="edIO">Import / export</button>
-    <button class="btn small" id="edCreate">CREATE</button>
+    <button class="btn ghost small" id="edIO">Импорт / экспорт</button>
+    <button class="btn small" id="edCreate">СОЗДАТЬ</button>
   </div>
   <div class="panes">
     <div class="pane" id="edSlots"></div>
@@ -254,36 +256,36 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;transition
 </div>
 
 <div id="ioScr" class="screen hide">
-  <h2 class="H">Import / export</h2>
-  <p>Your sets as JSON. Copy it to share, or paste JSON here and press Import.</p>
+  <h2 class="H">Импорт / экспорт</h2>
+  <p>Твои сеты в формате JSON. Скопируй, чтобы поделиться, или вставь JSON сюда и нажми «Импорт».</p>
   <textarea id="io" spellcheck="false"></textarea>
   <div class="row">
-    <button class="btn small" id="ioImport">Import</button>
-    <button class="btn ghost small" id="ioCopy">Copy</button>
-    <button class="btn ghost small" id="ioFile">Download file</button>
-    <label class="btn ghost small">Open file<input type="file" id="ioOpen" accept=".json,application/json" class="hide"></label>
-    <button class="btn ghost small" id="ioClose">Close</button>
+    <button class="btn small" id="ioImport">Импорт</button>
+    <button class="btn ghost small" id="ioCopy">Копировать</button>
+    <button class="btn ghost small" id="ioFile">Скачать файл</button>
+    <label class="btn ghost small">Открыть файл<input type="file" id="ioOpen" accept=".json,application/json" class="hide"></label>
+    <button class="btn ghost small" id="ioClose">Закрыть</button>
   </div>
   <div class="note" id="ioMsg"></div>
 </div>
 
 <div id="pauseScr" class="screen hide">
-  <h2 class="H">Paused</h2>
-  <button class="btn" id="resume">RESUME</button>
-  <button class="btn ghost" id="pauseSets">CHANGE SETS</button>
-  <button class="btn ghost" id="pauseMenu">MENU</button>
+  <h2 class="H">Пауза</h2>
+  <button class="btn" id="resume">ПРОДОЛЖИТЬ</button>
+  <button class="btn ghost" id="pauseSets">СМЕНИТЬ СЕТЫ</button>
+  <button class="btn ghost" id="pauseMenu">МЕНЮ</button>
 </div>
 
 <div id="overScr" class="screen hide">
-  <h1 class="H" id="overTitle">YOU WIN</h1>
+  <h1 class="H" id="overTitle">ПОБЕДА</h1>
   <p id="overSub"></p>
-  <button class="btn" id="again">REMATCH</button>
-  <button class="btn ghost" id="overSets">CHANGE SETS</button>
-  <button class="btn ghost" id="overMenu">MENU</button>
+  <button class="btn" id="again">РЕВАНШ</button>
+  <button class="btn ghost" id="overSets">СМЕНИТЬ СЕТЫ</button>
+  <button class="btn ghost" id="overMenu">МЕНЮ</button>
 </div>
 
-<div id="loading"><div class="H" style="font-size:22px">AETHER CLASH</div><div class="meter"><i id="loadBar" style="width:5%"></i></div><div class="note" id="loadTxt">Loading…</div></div>
-<div id="rotate"><div>Turn your phone sideways</div></div>
+<div id="loading"><div class="H" style="font-size:22px">AETHER CLASH</div><div class="meter"><i id="loadBar" style="width:5%"></i></div><div class="note" id="loadTxt">Загрузка…</div></div>
+<div id="rotate"><div>Поверни телефон горизонтально</div></div>
 
 <script src="../../platform/tg.js"></script>
 <script type="module" src="/src/main.js"></script>

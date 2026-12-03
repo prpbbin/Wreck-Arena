@@ -152,4 +152,6 @@ Drawn anime look: cel (toon) shading in 3 tones, ink outlines, a painted sky.
 - Input buffer: an ability pressed while the fighter can't act (hit, dash, punch) is kept for 0.25 s.
 - **Characters**: CC0 VRoid models (see `public/assets/README.md`) with long hair added by the game (Verlet strands).
   Mixamo animations can be added in `public/assets/manifest.json`; without them a procedural animation is used.
+- Language: Russian. Ability and set texts are in `src/data/*.json`; tag ids stay in English in the data
+  and are shown in Russian (`TAG_RU` in `src/editor.js`).
 - Local test: `?auto=1&p=<set>&b=<set>&level=hard` starts a match at once

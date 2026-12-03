@@ -8,11 +8,14 @@ import { initInput, readInput, clearInput, setPauseHandler } from './input.js';
 import { createView } from './view.js';
 import { initAudio, sfx, setMuted, isMuted } from './audio.js';
 import { initHud, updateHud, callout, banner, float, updateFloats, clearFloats } from './ui.js';
-import { initStore, openSelect, initSelectButtons, findSet } from './editor.js';
+import { initStore, openSelect, initSelectButtons, findSet, TAG_RU } from './editor.js';
+
+const LEVEL_RU = { normal: 'нормально', hard: 'сложно', insane: 'безумно' };
 
 const $ = s => document.querySelector(s);
 const STEP = 1 / CONFIG.SIM_HZ;
 const isTouch = matchMedia('(pointer:coarse)').matches;
+document.body.classList.toggle('touch', isTouch);
 const P = window.Platform;
 const params = new URLSearchParams(location.search);
 
@@ -49,7 +52,7 @@ async function boot() {
   const base = './assets/';
   try {
     const manifest = await (await fetch(base + 'manifest.json')).json();
-    await view.loadModels(manifest, base, k => { $('#loadBar').style.width = (5 + k * 95) + '%'; $('#loadTxt').textContent = 'Loading fighters… ' + Math.round(k * 100) + '%'; });
+    await view.loadModels(manifest, base, k => { $('#loadBar').style.width = (5 + k * 95) + '%'; $('#loadTxt').textContent = 'Загрузка бойцов… ' + Math.round(k * 100) + '%'; });
   } catch (e) { console.warn('assets', e); }
   $('#loading').remove();
 
@@ -71,7 +74,7 @@ function initMenus() {
   seg('#diff', 'diff');
   seg('#qual', 'quality', () => view.applyQuality(settings.quality === 'auto' ? (isTouch ? 'medium' : 'high') : settings.quality));
   const mute = $('#mute');
-  const syncMute = () => mute.textContent = 'Sound: ' + (isMuted() ? 'off' : 'on');
+  const syncMute = () => mute.textContent = 'Звук: ' + (isMuted() ? 'выкл' : 'вкл');
   mute.onclick = () => { initAudio(); settings.muted = !isMuted(); setMuted(settings.muted); saveSettings(); syncMute(); };
   syncMute();
   $('#play').onclick = () => { initAudio(); sfx.ui(); showSelect(); };
@@ -136,7 +139,7 @@ function startMatch(mine, opp) {
   if (isTouch) $('#ctl').classList.remove('hide');
   initHud(match, isTouch);
   mode = 'fight'; acc = 0;
-  banner(`ROUND ${match.round}`, `${mine.name}  vs  ${opp.name}`, CONFIG.ROUND_INTRO * 0.7);
+  banner(`РАУНД ${match.round}`, `${mine.name}  против  ${opp.name}`, CONFIG.ROUND_INTRO * 0.7);
   sfx.round();
   window.__match = match; window.__ai = ai;
 }
@@ -186,8 +189,8 @@ function tick() {
   wasFull = full;
 }
 
-const SAY = { blocked: 'BLOCKED', phase: 'PHASED', dodge: 'DODGE', autododge: 'FORESIGHT', miss: 'MISS', deflect: 'DEFLECTED',
-  nullified: 'ZERO', interrupted: 'INTERRUPTED', defused: 'DEFUSED', plant: 'BOMB', ruleBroken: 'RULE BROKEN', commandFail: 'NO EYE CONTACT', fizzle: 'MISSED' };
+const SAY = { blocked: 'БЛОК', phase: 'СКВОЗЬ', dodge: 'УКЛОН', autododge: 'ПРЕДВИДЕНИЕ', miss: 'ПРОМАХ', deflect: 'ОТБИТО',
+  nullified: 'НОЛЬ', interrupted: 'СОРВАНО', defused: 'ОБЕЗВРЕЖЕНО', plant: 'БОМБА', ruleBroken: 'ПРАВИЛО НАРУШЕНО', commandFail: 'НЕТ КОНТАКТА ГЛАЗ', fizzle: 'МИМО' };
 
 function onEvent(e) {
   view.onEvent(e, match);
@@ -213,22 +216,22 @@ function onEvent(e) {
     case 'reflect': sfx.reflect(); break;
     case 'blocked': sfx.blocked(); over(who, SAY.blocked, 'info'); break;
     case 'command': sfx.command(); over(match.fighters[1 - who.idx], e.word, 'big'); break;
-    case 'rewind': sfx.rewind(); over(who, 'REWIND', 'info'); break;
-    case 'steal': sfx.steal(); over(who, 'STOLE ' + e.ab.name.toUpperCase(), 'info'); break;
-    case 'adapt': over(e.s, 'ADAPTED: ' + e.tags.join(', '), 'info'); break;
-    case 'adapted': over(e.s, 'IMMUNE', 'info'); break;
-    case 'returnByDeath': sfx.rewind(); banner('RETURN BY DEATH', 'both fighters go back 10 seconds', 1.6); break;
+    case 'rewind': sfx.rewind(); over(who, 'ПЕРЕМОТКА', 'info'); break;
+    case 'steal': sfx.steal(); over(who, 'УКРАДЕНО: ' + e.ab.name.toUpperCase(), 'info'); break;
+    case 'adapt': over(e.s, 'АДАПТАЦИЯ: ' + e.tags.map(t => TAG_RU[t] || t).join(', '), 'info'); break;
+    case 'adapted': over(e.s, 'НЕУЯЗВИМ', 'info'); break;
+    case 'returnByDeath': sfx.rewind(); banner('ВОЗВРАЩЕНИЕ СМЕРТЬЮ', 'оба бойца возвращаются на 10 секунд назад', 1.6); break;
     case 'pocket': sfx.domain(); break;
     case 'ringout': sfx.ringout(); break;
-    case 'fight': sfx.fight(); banner('FIGHT', '', 0.7); break;
+    case 'fight': sfx.fight(); banner('В БОЙ', '', 0.7); break;
     case 'roundEnd': {
       sfx.ko();
-      const how = { ko: 'K.O.', ringout: 'RING OUT', time: 'TIME' }[e.how];
-      const w = e.winner === -1 ? 'DRAW' : e.winner === 0 ? 'YOU TAKE THE ROUND' : 'BOT TAKES THE ROUND';
+      const how = { ko: 'НОКАУТ', ringout: 'ЗА РИНГОМ', time: 'ВРЕМЯ' }[e.how];
+      const w = e.winner === -1 ? 'НИЧЬЯ' : e.winner === 0 ? 'РАУНД ЗА ТОБОЙ' : 'РАУНД ЗА БОТОМ';
       banner(how, w, CONFIG.ROUND_OUTRO - 0.3);
       break;
     }
-    case 'round': view.snapCamera(match.fighters[0], match.fighters[1]); clearFloats(); banner(`ROUND ${e.round}`, '', CONFIG.ROUND_INTRO * 0.6); sfx.round(); break;
+    case 'round': view.snapCamera(match.fighters[0], match.fighters[1]); clearFloats(); banner(`РАУНД ${e.round}`, '', CONFIG.ROUND_INTRO * 0.6); sfx.round(); break;
     case 'over': {
       winner = e.winner;
       mode = 'over';
@@ -236,9 +239,9 @@ function onEvent(e) {
       $('#ctl')?.classList.add('hide');
       setTimeout(() => {
         $('#hud').classList.add('hide');
-        $('#overTitle').textContent = e.winner === 0 ? 'YOU WIN' : e.winner === 1 ? 'YOU LOSE' : 'DRAW';
+        $('#overTitle').textContent = e.winner === 0 ? 'ПОБЕДА' : e.winner === 1 ? 'ПОРАЖЕНИЕ' : 'НИЧЬЯ';
         const [a, b] = match.fighters;
-        $('#overSub').textContent = `${a.loadout.name} vs ${b.loadout.name} · rounds ${match.wins[0]} : ${match.wins[1]} · bot: ${ai.level}`;
+        $('#overSub').textContent = `${a.loadout.name} против ${b.loadout.name} · раунды ${match.wins[0]} : ${match.wins[1]} · бот: ${LEVEL_RU[ai.level] || ai.level}`;
         $('#overScr').classList.remove('hide');
       }, 600);
       break;

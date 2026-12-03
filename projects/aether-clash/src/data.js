@@ -53,4 +53,4 @@ export function loadoutOf(set) {
 
 export function setById(id) { return SETS.find(s => s.id === id); }
 
-export function credit(a) { return `Inspired by: ${a.source.character} — ${a.source.anime}`; }
+export function credit(a) { return `По мотивам: ${a.source.character} — ${a.source.anime}`; }

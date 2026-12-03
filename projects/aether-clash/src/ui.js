@@ -6,7 +6,9 @@ import { credit } from './data.js';
 
 const $ = s => document.querySelector(s);
 const KEYS = ['K', 'L', 'I', 'U'];
-const short = name => name.length > 12 ? name.split(' ')[0] : name;
+// why an ability can't be used now, as shown under its button
+const BLOCK_RU = { stolen: 'украдено', empty: 'пусто', silenced: 'немота', busy: 'занят', aether: 'мало Эф',
+  'no room': 'нет Комнаты', used: 'использовано', 'no bomb': 'нет бомбы' };
 
 let abar = [], touch = [], lastLabels = [];
 
@@ -30,7 +32,7 @@ export function initHud(m, isTouch) {
     const hint = document.createElement('div');
     hint.className = 'note';
     hint.style.cssText = 'align-self:center;max-width:150px;line-height:1.3;text-align:left';
-    hint.innerHTML = 'J punch · Space jump<br>Shift dash · hold C charge';
+    hint.innerHTML = 'J удар · Space прыжок<br>Shift рывок · C заряд';
     bar.append(hint);
   }
   // on desktop the touch controls are removed from the page, so these are null
@@ -55,14 +57,14 @@ export function updateHud(m) {
   const c = Math.ceil(m.clock);
   $('#clock').textContent = c;
   $('#clock').classList.toggle('low', c <= 10);
-  $('#roundNo').textContent = 'ROUND ' + m.round;
+  $('#roundNo').textContent = 'РАУНД ' + m.round;
 
   // ability buttons: name, cooldown sweep, can it be used
   for (let i = 0; i < 4; i++) {
     const ab = slotAbility(p, i);
     const block = ab ? castBlock(m, p, b, i) : 'stolen';
     const cdFrac = ab && ab.cooldown ? p.cds[i] / ab.cooldown : 0;
-    const label = ab ? (ab.effect === 'page' && !p.stolen ? 'Empty Page' : ab.name) : 'STOLEN';
+    const label = ab ? (ab.effect === 'page' && !p.stolen ? 'Пустая страница' : ab.name) : 'УКРАДЕНО';
     for (const el of [abar[i], touch[i]]) {
       if (!el) continue;
       el.style.setProperty('--cd', cdFrac.toFixed(3));
@@ -72,8 +74,14 @@ export function updateHud(m) {
     if (lastLabels[i] !== label + block) {
       lastLabels[i] = label + block;
       const cost = ab ? (ab.type === 'ultimate' ? '100' : Math.round(abilityCost(p, ab))) : '';
-      if (abar[i]) { abar[i].querySelector('b').textContent = label; abar[i].querySelector('small').textContent = ab ? `${cost} Ae · ${block && block !== 'cooldown' ? block : ab.cooldown + 's'}` : ''; }
-      if (touch[i]) touch[i].querySelector('span').textContent = i === 3 ? 'ULT' : short(label);
+      const why = BLOCK_RU[block] || block;
+      if (abar[i]) { abar[i].querySelector('b').textContent = label; abar[i].querySelector('small').textContent = ab ? `${cost} Эф · ${block && block !== 'cooldown' ? why : +ab.cooldown.toFixed(1) + ' с'}` : ''; }
+      if (touch[i]) {
+        // the full name, smaller when it is long, so it fits the round button
+        const sp = touch[i].querySelector('span');
+        sp.textContent = i === 3 ? 'УЛЬТ' : label;
+        sp.style.fontSize = i === 3 || label.length <= 10 ? '' : label.length <= 16 ? '9px' : '8px';
+      }
     }
   }
 }
@@ -81,25 +89,25 @@ export function updateHud(m) {
 function chips(f, m, i) {
   const st = f.st, out = [];
   const add = (t, cls) => out.push(`<span class="chip ${cls}">${t}</span>`);
-  if (f.overflow) add('Overflow +10%', 'gold');
-  if (f.charging) add('Charging', 'good');
-  if (st.stun > 0 && f.hitstun > 0) add('Stunned', 'bad');
-  if (st.slow > 0) add('Slow', 'bad');
-  if (st.silence > 0) add('Silenced', 'bad');
-  if (st.reshaped > 0) add('Reshaped', 'bad');
-  if (st.rule) add('Rule: no abilities', 'bad');
-  if (st.bomb !== false) add('Bomb planted', 'bad');
-  if (st.timedBomb) add('Stamps ' + st.timedBomb.t.toFixed(1), 'bad');
-  if (st.nullify > 0) add('Next action: zero', 'bad');
-  if (st.hypno > 0) add('Hypnotized', 'bad');
-  if (st.forced > 0) add('Obeying', 'bad');
-  if (hasFlag(f, 'barrier')) add('Infinity', 'good');
-  if (hasFlag(f, 'reflect')) add('Reflect', 'good');
-  if (hasFlag(f, 'erase')) add('Time skipped', 'good');
-  else if (hasFlag(f, 'intangible')) add('Phased', 'good');
-  if (hasFlag(f, 'rubber')) add('Toon World', 'good');
-  if (f.stolen) add('Stole: ' + f.stolen.name, 'good');
-  if (f.loadout?.passive?.params?.returnByDeath && !f.usedReturn) add('Return ready', 'good');
+  if (f.overflow) add('Переполнение +10%', 'gold');
+  if (f.charging) add('Заряд', 'good');
+  if (st.stun > 0 && f.hitstun > 0) add('Оглушён', 'bad');
+  if (st.slow > 0) add('Замедлен', 'bad');
+  if (st.silence > 0) add('Немота', 'bad');
+  if (st.reshaped > 0) add('Перекроен', 'bad');
+  if (st.rule) add('Правило: без способностей', 'bad');
+  if (st.bomb !== false) add('Бомба', 'bad');
+  if (st.timedBomb) add('Печати ' + st.timedBomb.t.toFixed(1), 'bad');
+  if (st.nullify > 0) add('Следующее действие: ноль', 'bad');
+  if (st.hypno > 0) add('Гипноз', 'bad');
+  if (st.forced > 0) add('Подчинён', 'bad');
+  if (hasFlag(f, 'barrier')) add('Бесконечность', 'good');
+  if (hasFlag(f, 'reflect')) add('Отражение', 'good');
+  if (hasFlag(f, 'erase')) add('Время пропущено', 'good');
+  else if (hasFlag(f, 'intangible')) add('В фазе', 'good');
+  if (hasFlag(f, 'rubber')) add('Мультяшный мир', 'good');
+  if (f.stolen) add('Украдено: ' + f.stolen.name, 'good');
+  if (f.loadout?.passive?.params?.returnByDeath && !f.usedReturn) add('Возврат готов', 'good');
   const html = out.join('');
   const el = $('#chips' + i);
   if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; }
