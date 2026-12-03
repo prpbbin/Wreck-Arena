@@ -5,9 +5,11 @@ and keep its name. Rebuild with `npm run build`.
 
 ## Characters (`models/`)
 
-- `fighter.vrm` is VRM1_Constraint_Twist_Sample by pixiv Inc. from the three-vrm repository, with textures made smaller
-  for phones (`tools/shrink-vrm.py`). Its license (VRM Public License 1.0, in the file's own metadata) allows
-  redistribution, modification, violent content and commercial use; credit is not required.
+- `hero.vrm` (player) is "HairSample_Male" and `rival.vrm` (bot) is "Base_Male" by the VRoid Project (pixiv),
+  released as CC0 (license in each file's own metadata; source: opengameart.org/content/vroid-studio-cc0-models).
+  Textures were made smaller for phones (`tools/shrink-vrm.py`).
+- The long hair is not part of the models: the game adds it (`LongHair` in `src/character.js`).
+  `playerHair` / `botHair` in the manifest set its color, length and number of strands; delete the key for no long hair.
 - Your own characters: export from VRoid Studio as `.vrm` (VRM 0.x or 1.0 both work), put them here and set
   `player` and `bot` in the manifest. Big files load slowly on phones: `python3 tools/shrink-vrm.py in.vrm out.vrm 512`.
 

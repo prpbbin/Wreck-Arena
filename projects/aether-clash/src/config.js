@@ -51,11 +51,11 @@ export const CONFIG = {
   // camera: always keeps both fighters in frame
   CAMERA: {
     FOV: 55,
-    MIN_DIST: 8,
-    DIST_PER_GAP: 0.85,    // extra distance per meter between the fighters
-    MAX_DIST: 22,
-    HEIGHT: 3.4,
-    HEIGHT_PER_DIST: 0.22,
+    MIN_DIST: 5.2,
+    DIST_PER_GAP: 0.7,     // extra distance per meter between the fighters
+    MAX_DIST: 18,
+    HEIGHT: 2.2,
+    HEIGHT_PER_DIST: 0.2,
     SIDE_ANGLE: 34,        // degrees off the fighters' line, so they never overlap on screen
     YAW_SPEED: 3,          // how fast the camera swings around
     FOLLOW_SPEED: 7,

@@ -176,7 +176,8 @@ export function createView(canvas, quality = 'medium') {
       const urls = [manifest.player, manifest.bot];
       for (let i = 0; i < 2; i++) {
         try {
-          const ch = await loadCharacter(base + urls[i], { tint: i === 1 ? manifest.botTint : null, clips: manifest.animations || {}, base });
+          const ch = await loadCharacter(base + urls[i], { tint: i === 1 ? manifest.botTint || null : null, clips: manifest.animations || {}, base,
+            hair: (i === 0 ? manifest.playerHair : manifest.botHair) || null });
           fighters[i].setCharacter(ch);
         } catch (e) { console.warn('model not loaded, capsules stay', e); }
         onProgress && onProgress((i + 1) / 2);
@@ -422,7 +423,8 @@ function makeFighterView(scene, color) {
     setColor(c) { setColor = c; auraMat.color.set(c); },
     setCharacter(c) {
       ch = c; group.add(c.root); capsule.visible = false;
-      c.root.traverse(o => { if (o.isMesh) for (const mm of [].concat(o.material)) { mm.userData.baseOpacity = mm.opacity; fadeMats.push(mm); } });
+      if (c.hair) scene.add(c.hair.group);
+      for (const g of [c.root, c.hair?.group]) g?.traverse(o => { if (o.isMesh) for (const mm of [].concat(o.material)) if (!fadeMats.includes(mm)) { mm.userData.baseOpacity = mm.opacity; fadeMats.push(mm); } });
     },
     sync(f, m, dt, time, info, viewer) {
       // where to draw: a hypnotized viewer sees the false image instead of the real fighter
@@ -435,6 +437,7 @@ function makeFighterView(scene, color) {
       if (f.st.pocket > 0) opacity = 0;
 
       group.visible = f.y > CONFIG.FALL_LIMIT - 4 && opacity > 0;
+      if (ch?.hair) ch.hair.group.visible = group.visible;
       group.position.set(px, py, pz);
       group.rotation.y = yaw;
       const fx = Math.sin(f.yaw), fz = Math.cos(f.yaw);

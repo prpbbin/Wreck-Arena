@@ -1,8 +1,18 @@
 {
  "note": "Every asset of the game. Replace a file and keep the path, or change the path here. Paths are relative to this folder.",
- "player": "models/fighter.vrm",
- "bot": "models/fighter.vrm",
- "botTint": "#ff8a9a",
+ "player": "models/hero.vrm",
+ "playerHair": {
+  "color": "#1c1b2e",
+  "length": 0.62,
+  "strands": 7
+ },
+ "bot": "models/rival.vrm",
+ "botHair": {
+  "color": "#2aa6a0",
+  "length": 0.55,
+  "strands": 7
+ },
+ "botTint": "",
  "animations": {
   "idle": "",
   "run": "",

@@ -10,7 +10,7 @@ import { loadMixamoAnimation } from './mixamo/loadMixamoAnimation.js';
 const BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'leftUpperArm', 'leftLowerArm', 'rightUpperArm', 'rightLowerArm',
   'leftUpperLeg', 'leftLowerLeg', 'rightUpperLeg', 'rightLowerLeg', 'leftFoot', 'rightFoot', 'leftHand', 'rightHand'];
 
-export async function loadCharacter(url, { tint = null, height = 1.75, clips = {}, base = '' } = {}) {
+export async function loadCharacter(url, { tint = null, height = 1.75, clips = {}, base = '', hair = null } = {}) {
   const loader = new GLTFLoader();
   loader.register(p => new VRMLoaderPlugin(p));
   const gltf = await loader.loadAsync(url);
@@ -61,7 +61,9 @@ export async function loadCharacter(url, { tint = null, height = 1.75, clips = {
     } catch (e) { console.warn('animation not loaded:', file, e); }
   }
 
-  return new Character({ vrm, root, bone, rest, hipsY, mixer, actions, v0, scale });
+  const raw = { head: vrm.humanoid.getRawBoneNode('head'), chest: vrm.humanoid.getRawBoneNode('upperChest') || vrm.humanoid.getRawBoneNode('chest') };
+  const longHair = hair && raw.head ? new LongHair(raw, hair) : null;
+  return new Character({ vrm, root, bone, rest, hipsY, mixer, actions, v0, scale, hair: longHair });
 }
 
 const tmpE = new THREE.Euler(), tmpQ = new THREE.Quaternion();
@@ -103,6 +105,7 @@ class Character {
     this.root.rotation.x = -this.fallT * Math.PI / 2 * 0.92;
     this.root.position.y = this.fallT * 0.25;
     this.vrm.update(dt);
+    if (this.hair) { this.root.updateMatrixWorld(true); this.hair.update(dt); }
   }
 
   pick(f, info) {
@@ -202,4 +205,91 @@ class Character {
   }
 
   dispose() { VRMUtils.deepDispose(this.vrm.scene); }
+}
+
+// ---------- long hair ----------
+// Several strands hang from the back of the head. Each strand is a chain of points moved by
+// Verlet integration: new = pos + (pos - prev) * damping + gravity * dt^2,
+// then the constraints are applied a few times: fixed segment length, outside the head, behind the back.
+// The strands live in world space, so they trail behind when the fighter runs or dashes.
+const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Quaternion();
+const UP = new THREE.Vector3(0, 1, 0);
+
+class LongHair {
+  constructor(raw, { color = '#202030', length = 0.62, strands = 7 } = {}) {
+    this.raw = raw;
+    this.group = new THREE.Group();
+    this.N = 8; this.L = length / this.N;
+    const steps = new THREE.DataTexture(new Uint8Array([110, 190, 255]), 3, 1, THREE.RedFormat);
+    steps.minFilter = steps.magFilter = THREE.NearestFilter; steps.needsUpdate = true;
+    const mat = new THREE.MeshToonMaterial({ color, gradientMap: steps });
+    const ink = new THREE.MeshBasicMaterial({ color: 0x120c18, side: THREE.BackSide });
+    this.strands = [];
+    for (let s = 0; s < strands; s++) {
+      const t = strands === 1 ? 0 : s / (strands - 1) * 2 - 1;       // -1 .. 1 across the back of the head
+      const st = { off: new THREE.Vector3(t * 0.075, -0.02 - Math.abs(t) * 0.03, -0.085 + Math.abs(t) * 0.02),
+        len: this.L * (1 - Math.abs(t) * 0.25), p: [], o: [], seg: [] };
+      for (let i = 0; i <= this.N; i++) { st.p.push(new THREE.Vector3()); st.o.push(new THREE.Vector3()); }
+      for (let i = 0; i < this.N; i++) {
+        const k = 1 - i / this.N;                                         // taper to a point
+        const g = new THREE.CylinderGeometry(0.03 * (k - 0.6 / this.N) + 0.004, 0.03 * k + 0.004, 1, 6, 1);
+        const m = new THREE.Mesh(g, mat);
+        m.scale.set(1.5, 1, 0.8);
+        const o = new THREE.Mesh(g, ink); o.scale.set(1.25, 1.0, 1.3); m.add(o);
+        m.castShadow = true;
+        this.group.add(m); st.seg.push(m);
+      }
+      this.strands.push(st);
+    }
+    this.ready = false;
+  }
+
+  update(dt) {
+    dt = Math.min(dt, 1 / 30);
+    const head = this.raw.head, chest = this.raw.chest || head;
+    head.getWorldQuaternion(_q);
+    const headPos = head.getWorldPosition(new THREE.Vector3());
+    const back = new THREE.Vector3(0, 0, -1).applyQuaternion(chest.getWorldQuaternion(new THREE.Quaternion()));
+    back.y = 0; back.normalize();
+    const chestPos = chest.getWorldPosition(new THREE.Vector3());
+    const headC = headPos.clone().add(new THREE.Vector3(0, 0.08, 0));
+    for (const st of this.strands) {
+      const root = _a.copy(st.off).applyQuaternion(_q).add(headPos).add(_b.set(0, 0.06, 0));
+      if (this.ready && st.p[0].distanceToSquared(root) > 1) this.ready = false;   // teleport or swap
+      if (!this.ready) {
+        for (let i = 0; i <= this.N; i++) { st.p[i].copy(root).addScaledVector(back, 0.05).y -= i * st.len; st.o[i].copy(st.p[i]); }
+      }
+      st.p[0].copy(root); st.o[0].copy(root);
+      for (let i = 1; i <= this.N; i++) {
+        const p = st.p[i], o = st.o[i];
+        _v.subVectors(p, o).multiplyScalar(0.9);
+        o.copy(p);
+        p.add(_v); p.y -= 9.8 * dt * dt;
+        p.addScaledVector(back, 0.6 * dt * dt);        // a light breeze from the front keeps it off the body
+      }
+      for (let it = 0; it < 3; it++) {
+        for (let i = 1; i <= this.N; i++) {
+          const p = st.p[i], q = st.p[i - 1];
+          _v.subVectors(p, q); const d = _v.length() || 1e-6;
+          p.copy(q).addScaledVector(_v, st.len / d);
+          // outside the head sphere
+          _v.subVectors(p, headC); const hd = _v.length();
+          if (hd < 0.13) p.copy(headC).addScaledVector(_v, 0.13 / (hd || 1e-6));
+          // behind the back and the shoulders
+          _v.subVectors(p, chestPos); const behind = _v.dot(back);
+          if (behind < 0.11 && p.y < headPos.y + 0.05) p.addScaledVector(back, 0.11 - behind);
+        }
+      }
+      for (let i = 0; i < this.N; i++) {
+        const a = st.p[i], b = st.p[i + 1], m = st.seg[i];
+        m.position.addVectors(a, b).multiplyScalar(0.5);
+        _v.subVectors(b, a); const len = _v.length();
+        m.quaternion.setFromUnitVectors(UP, _v.divideScalar(len || 1));
+        m.scale.y = len * 1.15;
+      }
+    }
+    this.ready = true;
+  }
+
+  reset() { this.ready = false; }
 }
