@@ -1,9 +1,10 @@
 /* After the game: save every file on the phone, and say so on the title screen. */
 (async () => {
+  const BUILD = 3;
   const say = document.createElement('div');
   say.id = 'off';
   $('app').appendChild(say);
-  const show = (en, ru) => { say.textContent = en; $('ok').textContent = ru; };
+  const show = (en, ru) => { say.textContent = (en ? en + ' · ' : '') + 'version ' + BUILD; $('ok').textContent = ru; };
   setInterval(() => { say.hidden = !(scr === 'home' && boot); }, 300);
   if (!('serviceWorker' in navigator)) return show('', 'Этот браузер не умеет сохранять игру. Открой ссылку в Safari.');
   const had = !!navigator.serviceWorker.controller;
