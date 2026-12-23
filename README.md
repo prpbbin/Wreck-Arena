@@ -1,7 +1,7 @@
 # PlayMeen — private games library
 
 A console-style home screen in the spirit of PlayStation 5, in Discord and PlayStation blue, for private games,
-running as a **Telegram Mini App** behind the bot. The page at https://ank8dev.github.io/Wreck-Arena/
+running as a **Telegram Mini App** behind the bot. The page at https://prpbbin.github.io/Wreck-Arena/
 only starts inside Telegram, and only for the Telegram users listed in `ALLOW` in `platform/tg.js`.
 Anyone else sees their Telegram ID and "no access".
 
@@ -113,6 +113,21 @@ treasure maps and by beating the five crime bosses. UI and voices in English, vo
 - Keyboard: WASD, J/Space attack, K skill, L ultimate, E action, Q swap, M map, Esc pause
 - Saves: Telegram CloudStorage (`goldtide_save`) plus a local copy
 - Local test: on localhost the Telegram check is skipped; `?auto=1` starts a new game at once
+
+### OVERFLOW
+
+Pixel platformer on a plain canvas, no build step. The hero is a hole in the shape of a cat; when it uses its powers,
+the world turns into a matrix of numbers. Interface in simple English.
+
+- Ten long levels of three places each, old bosses standing on the road, the God of Physics at the end; then Infinity,
+  a level of the day and a secret page
+- Fortune (catch falling digits), Cut (stop time and draw lines), Super Fortune, Undo and more, unlocked on the way
+- Files are classic scripts that share globals, loaded in order by `platform.js`, which also does the access check,
+  the cloud save, Telegram's Back button, insets and haptics. Landscapes are painted in `scenery.js`,
+  music and sounds are synthesized in `audio.js` from the scores in `songs.js`
+- Saves: Telegram CloudStorage (`overflow_save`) plus a local copy; the newer one wins
+- Phone: landscape, the left thumb moves, buttons on the right. Keyboard: arrows or WASD, J hit, K dash, L Fortune, E Cut, Esc pause
+- On localhost the Telegram check is skipped
 
 ## Access
 
