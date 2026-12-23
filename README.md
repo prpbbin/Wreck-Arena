@@ -16,6 +16,7 @@ platform/tg.js          shared Telegram layer: access check, full screen, safe-a
                         Back button, haptics, chunked CloudStorage saves
 telegram-web-app.js     self-hosted copy of Telegram's script (telegram.org can be blocked)
 platform/fonts/         self-hosted fonts and fonts.css; never link Google Fonts: where it does not answer, the page stays black
+overflow/               Overflow as an app for the Home Screen: no Telegram, no access check, works offline
 games/<id>/index.html   each game in its own folder
 games/<id>/cover.png    square tile icon
 games/<id>/art.jpg      wide key art (16:9) that fills the screen when the game is selected
@@ -129,6 +130,9 @@ the world turns into a matrix of numbers. Interface in simple English.
 - Saves: Telegram CloudStorage (`overflow_save`) plus a local copy; the newer one wins
 - Phone: landscape, the left thumb moves, buttons on the right. Keyboard: arrows or WASD, J hit, K dash, L Fortune, E Cut, Esc pause
 - On localhost the Telegram check is skipped
+- `overflow/` is the same game as an installable app (`manifest.webmanifest`, `sw.js`). It loads the scripts of `games/overflow/`
+  and keeps them on the phone. `VERSION` in `sw.js` must change whenever any of those files change, or phones keep the old game.
+  Its saves are separate from the ones in Telegram
 
 ## Access
 
