@@ -14,10 +14,10 @@ T2('k_heart','clock',{sky:['#2E1512','#3A1A15','#481F18','#58271C','#6A3021','#7
 T2('u_low','summit',{sky:['#5B6B86','#6D7C94','#828FA2','#99A3AE','#B0B5B6','#C6C4B8','#D6CEB6','#DFD2B2','#DFD2B2','#DFD2B2'],stars:0,night:.3,tint:null});
 const spk=(dx,w)=>LV.haz.push({k:'spk',x:gx+dx,w,y:gyy}),amb=(w,...l)=>{f(w);LV.amb.push({x0:gx-w+24,x1:gx-24,w:l,st:0})},gift=(k,dx,dy=-18)=>LV.items.push({k:'gift',g:k,x:gx+dx-6,y:gyy+dy}),les=(dx,b,t)=>LV.les.push({x:gx+dx,b,t});
 let ENL=['hog'],DD=1,DEC=['tree'];
-const en=(dx,k)=>{k=k||ENL[sr(ENL.length)|0];e(k,dx,{up:k=='crow'?56:k=='fish'?38:0,n:k=='slime'?Math.min(3,1+(DD/3|0)):4})},dec=dx=>{const k=DEC[sr(DEC.length)|0];D(k,dx,...(k=='house'?[sr(50,38)|0,sr(42,34)|0]:k=='gear'?[sr(28,16)|0]:k=='crate'?[1+sr(3)|0]:k=='fence'?[sr(70,40)|0]:[sr(1.35,.8)]))},rest=n=>{dec(sr(n*.7,8));f(n)};
+let en=(dx,k)=>{k=k||ENL[sr(ENL.length)|0];e(k,dx,{up:k=='crow'?56:k=='fish'?38:0,n:k=='slime'?Math.min(3,1+(DD/3|0)):4})},dec=dx=>{const k=DEC[sr(DEC.length)|0];D(k,dx,...(k=='house'?[sr(50,38)|0,sr(42,34)|0]:k=='gear'?[sr(28,16)|0]:k=='crate'?[1+sr(3)|0]:k=='fence'?[sr(70,40)|0]:[sr(1.35,.8)]))},rest=n=>{dec(sr(n*.7,8));f(n)};
 /* skill pieces. d = difficulty, about 0 to 12 */
 /* old bosses stand on the road. The first eight in their own lands, then three come back stronger */
-const MID={'0,2':['loop',1],'1,2':['twins',1],'2,2':['stack',1],'3,2':['rec',1],'4,2':['kraken',1],'5,2':['sine',1],'6,2':['dead',1],'7,2':['moon',1],'8,0':['twins',1.4],'8,2':['stack',1.4],'9,0':['sine',1.3]},midOf=(n,p)=>LEVELS[n]&&LEVELS[n].parts?MID[n+','+p]:null;
+const MID={'0,2':['loop',1],'1,2':['twins',1],'2,2':['stack',1],'3,2':['rec',1],'4,2':['kraken',1],'5,2':['sine',1],'6,2':['dead',1],'7,2':['moon',1],'8,0':['twins',1.4],'8,2':['stack',1.4],'9,0':['sine',1.3]},midOf=(n,p)=>LEVELS[n]&&LEVELS[n].mid?LEVELS[n].mid[p]:null;
 const PC={
 boss(){const q=hh;hh=0;f(60);ck(-30);f(60);LV.marks.a0=Math.round(gx);f(380);LV.marks.a1=LV.marks.a0+380;f(80);ck(-40);f(40);hh=q},
 walk(d){rest(110);en(-40);if(d>5)en(-80)},duel(d){rest(170);en(-120);en(-50)},
@@ -52,7 +52,7 @@ fight(d){const n=2+(d>3)+(d>7),a=[],b=[];for(let i=0;i<n;i++)a.push(ENL[sr(ENL.l
 gauntlet(d){laser(30,2.4,0);f(80);spk(0,20);f(70);press2(20,32,2.1,.4);f(80);saw(30,-10,40,0,2);f(120)}};
 /* a road made of pieces; "ck" is a lamp */
 const road=(d,list,o={})=>()=>{DD=d;hh=o.hh||0;rest(210);let k=0;for(const w of list.split(' ')){if(w=='ck'){f(40);ck(-20);f(20);continue}if(w=='heart'){it('heart',-30,-18);continue}if(w=='shard'){it('shard',-40,-24);continue}
- if(gyy<250){line(0,12,20);s(260,210)}if(gyy>800){spg(-14);cl(-104);rest(60);spg(-14);cl(-104);rest(50)}PC[w](d+k*.12);if(sr()<.55)s(96,(gyy>470?-1:1)*(sr(64,24)|0));const en_=w!='fight'&&sr()<.28+d*.045;rest(en_?104:sr(76,46)|0);if(en_)en(-52);k++}if(o.end)o.end()};
+ if(gyy<250){line(0,12,20);s(260,210)}if(gyy>(w=='long'?570:800)){spg(-14);cl(-104);rest(60);spg(-14);cl(-104);rest(50)}PC[w](d+k*.12);if(sr()<.55)s(96,(gyy>470?-1:1)*(sr(64,24)|0));const en_=w!='fight'&&sr()<.28+d*.045;rest(en_?104:sr(76,46)|0);if(en_)en(-52);k++}if(o.end)o.end()};
 /* old places keep their hand-made road; the arena at the end is now only a clearing */
 let FINAL=0;const arena0=arena;
 const LEND=()=>{f(200);LV.gate={x:gx-120};f(140)};
@@ -81,14 +81,14 @@ L[9].boss='god';
 const E_=LEVELS.find(l=>l.inf),N_={n:'Null'};
 const HALL={n:'Boss Hall',s:'old friends',th:'board',tr:'board',boss:'loop',y:560,fill:['none'],tips:[],go(){D('column',40);D('column',150);f(300);FINAL=1}};
 LEVELS.length=0;LEVELS.push(...L,E_,N_,HALL)}
-const IE=10,IN=11,IH=12;let part=0;
+const IE=30,IN=31,IH=32;let part=0;
 const PT=()=>{const L=LEVELS[lvl];return L.parts?L.parts[part]:L};
 /* one entry point for building any place */
-function plan(n){const L=LEVELS[n],p=L.parts?L.parts[part]:L;FINAL=0;ENL=L.fl||['hog','crow','slime','goat'];DEC=L.dc&&L.dc.length?L.dc:p.th=='board'?['eq0']:['tree'];TH=THEMES[p.th];gyy=p.y||L.y||560;gx=0;hh=0;LV.marks.a0=LV.marks.a1=0;LV.gate=null;p.go();
- if(L.parts&&!(n==0&&part==0))harden(n);
+function plan(n){const L=LEVELS[n],p=L.parts?L.parts[part]:L;FINAL=0;ENL=L.fl||['hog','crow','slime','goat'];DEC=L.dc&&L.dc.length?L.dc:p.th=='board'?['eq0']:['tree'];TH=THEMES[p.th];gyy=p.y||L.y||560;gx=0;hh=0;LV.marks.a0=LV.marks.a1=0;LV.gate=null;LV.meet=null;p.go();
+ if(L.parts&&!(n==0&&part==0))harden(L.o??L.d);
  if(FINAL||!L.parts){if(!LV.marks.a0||FINAL)arenaReal()}else LEND();return p}
 /* extra danger on flat ground, more of it later in the journey */
-function harden(n){const sp=(part==1?400:640)-n*24;for(let x=460;x<gh.length-120;x+=sp*(.8+sr(.4))|0){const y=gh[x];if(!(y<PIT))continue;let ok=1;for(let q=-58;q<=58;q+=4)if(!(Math.abs(gh[x+q]-y)<3)){ok=0;break}if(LV.marks.a0&&x>LV.marks.a0-90&&x<LV.marks.a1+90)continue;if(!ok||LV.haz.some(h=>Math.abs(h.x+(h.w||0)/2-x)<110+(h.ax||0))||LV.amb.some(a=>x>a.x0-60&&x<a.x1+60)||LV.items.some(i=>Math.abs(i.x-x)<80)||LV.checks.some(c=>Math.abs(c.x-x)<70)||LV.ports.some(p=>Math.abs(p.a.x-x)<80||Math.abs(p.b.x-x)<80)||LV.springs.some(s=>Math.abs(s.x-x)<70)||LV.sol.some(s=>x>s.x-80&&x<s.x+s.w+80&&Math.abs(s.y-y)<240)||LV.pads.some(p=>Math.abs(p.x-x)<140))continue;
+function harden(n){const sp=Math.max(300,(part==1?400:640)-n*24);for(let x=460;x<gh.length-120;x+=sp*(.8+sr(.4))|0){const y=gh[x];if(!(y<PIT))continue;let ok=1;for(let q=-58;q<=58;q+=4)if(!(Math.abs(gh[x+q]-y)<3)){ok=0;break}if(LV.marks.a0&&x>LV.marks.a0-90&&x<LV.marks.a1+90)continue;if(!ok||LV.haz.some(h=>Math.abs(h.x+(h.w||0)/2-x)<110+(h.ax||0))||LV.amb.some(a=>x>a.x0-60&&x<a.x1+60)||LV.items.some(i=>Math.abs(i.x-x)<80)||LV.meet&&Math.abs(LV.meet.x-x)<220||LV.checks.some(c=>Math.abs(c.x-x)<70)||LV.ports.some(p=>Math.abs(p.a.x-x)<80||Math.abs(p.b.x-x)<80)||LV.springs.some(s=>Math.abs(s.x-x)<70)||LV.sol.some(s=>x>s.x-80&&x<s.x+s.w+80&&Math.abs(s.y-y)<240)||LV.pads.some(p=>Math.abs(p.x-x)<140))continue;
  const k=sr();if(k<.42||n<1){const w=Math.min(46,20+n*3);LV.haz.push({k:'spk',x:x-w/2,w,y})}else if(k<.74)LV.haz.push({k:'saw',x,y:y-10,x0:x,y0:y-10,ax:34,ay:0,sp:1.3+n*.09,r:11});else if(n>4&&k<.88)LV.haz.push({k:'laser',x,y,h:130,per:2.5,ph:sr(2)});else LV.haz.push({k:'saw',x,y:y-30,x0:x,y0:y-30,ax:0,ay:24,sp:1.8+n*.08,r:11})}}
 const arenaReal=()=>{ck(-40);f(70);LV.marks.a0=Math.round(gx);f(380);LV.marks.a1=LV.marks.a0+380;f(180)};
 const NEW_PRIMES=[107,109,113];

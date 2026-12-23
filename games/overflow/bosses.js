@@ -63,14 +63,14 @@ god:{name:'God of Physics',sub:'he writes the laws',tr:'god',hp:330,r:24,intro(b
   if(touch(b,b.r-6))ouch(b.x)}}};
 const O_='#DDA24A',ovl=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y,LAW={flip:0,mir:0,ice:0,t:1,f:0,m:0};
 function bossStep(dt){const b=B,K=BK[b.kind];b.G=b.G||gh[A0+190];
- if(b.st=='sky'){if(P.x>A0+90&&mode=='play'){saveArena();lock=true;for(const x of[A0-26,A1])sol.push({k:'rock',dyn:1,x,y:b.G-260,w:26,h:300,t:0});b.keep=ens.filter(e=>e.x>A1+30);ens=[];AU.track(K.tr);title(K.name,K.sub,2.6);b.bar=1;K.intro(b);save()}return}
- if(b.st=='dead'||b.st=='gone')return;b.hurt-=dt;b.t-=dt;if(b.kind!='loop')b.a+=dt*.7;K.step(b,dt,P.x+4,P.y+7)}
+ if(b.st=='sky'){if(P.x>A0+90&&mode=='play'){saveArena();lock=true;for(const x of[A0-26,A1])sol.push({k:'rock',dyn:1,x,y:b.G-260,w:26,h:300,t:0});b.keep=ens.filter(e=>e.x>A1+30);ens=[];AU.track(K.an&&b.m<1.3?b.m<1?'rival':'rival2':K.an=='fox'?'duel':K.an?'rival2':K.tr);b.bar=1;K.intro(b);save();const pk_=K.an&&lvl<NL?(LEVELS[lvl].o==8?'8':LEVELS[lvl].id)+','+part:'';title(K.name,K.sub,2.6);if(PREF[pk_]&&!pretold[pk_]){pretold[pk_]=1;talk(PREF[pk_],()=>title(K.name,K.sub,2.2))}}return}
+ if(b.st=='dead'||b.st=='gone')return;b.hurt-=dt;b.t-=dt;if(b.kind!='loop')b.a+=dt*.7;K.step(b,dt,P.x+4,P.y+7);if(b.kind=='god')helpStep(b,dt)}
 
 /* ---------- drawing the bosses ---------- */
 function bossDraw(c){const b=B;if(b.st=='sky'||b.st=='dead'||b.st=='gone')return;const x=Math.round(b.x-cx),y=Math.round(b.y-cy),h=b.hurt>0,dz=b.open>0,G=b.G-cy,E=m1||b.kind=='god'?BONE:'#22262A';
  const face=(x,y,s=6,w=3)=>{if(dz){for(const q of[-1,1])for(let k=-2;k<=2;k++){R(c,E,x+q*s+k,y+k,1,1);R(c,E,x+q*s+k,y-k,1,1)}for(let k=0;k<3;k++){const a=clock*5+k*2.1;R(c,O_,x+Math.cos(a)*(s+9),y-14+Math.sin(a)*3,3,3)}}else for(const q of[-1,1]){R(c,E,x+q*s-(w>>1),y-2,w,5);R(c,E,x+q*s-(q<0?w:1),y-4,w+1,1)}};
  if(b.kind=='moon'){drawBoss(c);return}
- const KD=BK[b.kind].draw;if(KD&&b.kind!='dead'){KD(c,b,h,face);return}
+ const KD=BK[b.kind].draw;if(KD&&b.kind!='dead'){KD(c,b,h,face);return}helpDraw(c);
  for(const q of b.bm||[]){const X=q.x-cx;if(!q.go){const k=1-q.t/q.t0;c.globalAlpha=.25+.3*((clock*18|0)%2);R(c,'#B8483A',X-q.w/2*k,0,Math.max(2,q.w*k),G);c.globalAlpha=1;R(c,'#B8483A',X-q.w/2,G-2,q.w,3)}else{const w=q.w*clamp(1+q.t/.4,0,1);R(c,'#F0C67C',X-w/2,-10,w,G+10);R(c,'#FFF8E6',X-w/4,-10,w/2,G+10)}}
  if(KD){KD(c,b,h,face);return}
  if(b.kind=='loop'){const T=b.tr;for(let i=T.length-1;i>=0;i--){if(i%3)continue;const q=T[i],X=q[0]-cx,Y=q[1]-cy,r=i>30?5:i>18?7:8,n=i/3|0;if(m1){disc(c,h?BONE:'#7E3027',X,Y,r);dig(c,(n+b.i)%10,X-1,Y-2,'#F0A48E')}else{disc(c,'#3F5134',X,Y,r);disc(c,h?'#FFFFFF':n%2?'#7A8B4E':'#5F7646',X,Y-1,r-1);R(c,'#C9B273',X-2,Y+r-3,4,2)}}

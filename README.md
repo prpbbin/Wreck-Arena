@@ -121,12 +121,17 @@ treasure maps and by beating the five crime bosses. UI and voices in English, vo
 Pixel platformer on a plain canvas, no build step. The hero is a hole in the shape of a cat; when it uses its powers,
 the world turns into a matrix of numbers. Interface in simple English.
 
-- Ten long levels of three places each, old bosses standing on the road, the God of Physics at the end; then Infinity,
-  a level of the day and a secret page
+- Thirty long levels of three places each. Twelve animals, also holes, meet the cat as friends, begin to quarrel and
+  fight him one by one; the God of Physics is at the end. Then Infinity, a level of the day and a secret page
+- Programs: fourteen abilities from math and computer science (hyperspeed, teleport, limit, fork, sort, hash...).
+  One button runs the chosen one, a small button changes it
 - Fortune (catch falling digits), Cut (stop time and draw lines), Super Fortune, Undo and more, unlocked on the way
 - Files are classic scripts that share globals, loaded in order by `platform.js`, which also does the access check,
-  the cloud save, Telegram's Back button, insets and haptics. Landscapes are painted in `scenery.js`,
-  music and sounds are synthesized in `audio.js` from the scores in `songs.js`
+  the cloud save, Telegram's Back button, insets and haptics. Landscapes are painted in `scenery.js`
+  and `lands.js`, music and sounds are synthesized in `audio.js` from the scores in `songs.js` and `songs2.js`.
+  The order of the levels is `ORD` in `levels30.js`, the animals are in `beasts.js`, their fights in `rivals.js`,
+  their words in `tale.js`, new ground in `road2.js`
+- Saves of the older ten-level game are moved to the new numbers by `upSave` in `meta.js`
 - Saves: Telegram CloudStorage (`overflow_save`) plus a local copy; the newer one wins
 - Phone: landscape, the left thumb moves, buttons on the right. Keyboard: arrows or WASD, J hit, K dash, L Fortune, E Cut, Esc pause
 - On localhost the Telegram check is skipped
