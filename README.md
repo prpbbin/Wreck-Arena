@@ -15,6 +15,7 @@ games.json              list of games shown on the shelf
 platform/tg.js          shared Telegram layer: access check, full screen, safe-area insets,
                         Back button, haptics, chunked CloudStorage saves
 telegram-web-app.js     self-hosted copy of Telegram's script (telegram.org can be blocked)
+platform/fonts/         self-hosted fonts and fonts.css; never link Google Fonts: where it does not answer, the page stays black
 games/<id>/index.html   each game in its own folder
 games/<id>/cover.png    square tile icon
 games/<id>/art.jpg      wide key art (16:9) that fills the screen when the game is selected
