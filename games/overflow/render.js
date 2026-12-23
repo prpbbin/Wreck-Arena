@@ -1,8 +1,10 @@
 /* Drawing: the normal world, and the same world as a matrix of numbers. */
 const gc=$('game'),ox=gc.getContext('2d');let ac,acC,sh,shC,ovC,ovx,ovI,ov32,rot=false,VW=0,VHH=0,cx=0,cy=0,m1=false;const O='#DDA24A',BONE='#F0E8D6';
+let PL=0,PR=0;const padL=()=>Math.round(PL/VW*W);
 function size(){
- /* INS: space taken by the app around the game (Telegram's buttons, a notch); zero in a plain page */
- const iw=innerWidth,ih=innerHeight;rot=ih>iw;const I=window.INS||{t:0,r:0,b:0,l:0};VW=rot?ih-I.t-I.b:iw-I.l-I.r;VHH=rot?iw:ih-I.t;Object.assign($('app').style,{width:VW+'px',height:VHH+'px',left:rot?iw+'px':I.l+'px',top:I.t+'px',transform:rot?'rotate(90deg)':'none'});
+ /* INS: edges covered by a notch or by Telegram's buttons; zero in a plain page. The picture still fills the whole screen,
+    only buttons and hearts step aside: by PL on the left and PR on the right, in page pixels. FULLH: the real height where the phone reports less */
+ const iw=innerWidth,ih=innerHeight<innerWidth?innerHeight:window.FULLH||innerHeight;rot=ih>iw;const I=window.INS||{t:0,r:0,b:0,l:0};PL=rot?I.t:I.l;PR=rot?I.b:I.r;const oy=rot?0:I.t;VW=rot?ih:iw;VHH=rot?iw:ih-oy;$('app').style.setProperty('--pl',PL+'px');$('app').style.setProperty('--pr',PR+'px');Object.assign($('app').style,{width:VW+'px',height:VHH+'px',left:rot?iw+'px':'0',top:oy+'px',transform:rot?'rotate(90deg)':'none'});
  W=clamp(Math.round(VH*VW/VHH/2)*2,240,440);gc.width=W*2;gc.height=VH*2;ox.imageSmoothingEnabled=false;[acC,ac]=mk(W,VH);[shC,sh]=mk(W,VH);[ovC,ovx]=mk(W*2,VH*2);ovI=ovx.createImageData(W*2,VH*2);ov32=new Uint32Array(ovI.data.buffer);if(window.layout)layout();
 }
 const night=()=>TH.night*(1-dawn);
@@ -115,10 +117,12 @@ function matrix(px,py,vy){
 /* ---------- interface ---------- */
 function hud(){
  ox.setTransform(2,0,0,2,0,0);const c=ox;roadHud(c);if(CT&&!CT.ph){const w=120,x=(W-w)/2|0;R(c,INKC,x-1,26,w+2,6);R(c,O,x,27,Math.round(w*clamp(CT.t/3.4,0,1)),4);for(let i=0;i<cutMax();i++)R(c,i<CT.segs.length?'#4A5553':BONE,x+i*8,36,6,3)}
+ ox.setTransform(2,0,0,2,padL()*2,0);
  for(let i=0;i<CFG.hp;i++){R(c,INKC,8+i*11,8,10,9);spr(c,['aa.aa.a','aaaaaaa','aaaaaaa','.aaaaa.','..aaa..','...a...'].map((l,j)=>j?l:'.aa.aa.'),9+i*11,10,{a:i<P.hp?'#C4604A':'#4A4540'})}
  R(c,INKC,8,20,55,6);R(c,brk>0?BONE:O,9,21,Math.round(53*clamp(meter,0,1)),4);
  R(c,INKC,8,29,P.bits>99?33:29,11);R(c,'#F6DDA0',11,31,5,7);R(c,INKC,13,33,1,3);num(c,P.bits,20,32,P.bits>=CFG.superBits?O:BONE);
  if(brk>0&&weapon){R(c,INKC,8,43,19,19);glyph(c,weapon,11,46,O,2)}if(sup){R(c,INKC,8,43,19,22);glyph(c,SUP[sup.k].g,11,46,O,2);R(c,BONE,9,62,Math.round(17*clamp(sup.t/SUP[sup.k].d,0,1)),2)}
+ ox.setTransform(2,0,0,2,0,0);
  if(combo>2&&comboT>0){glyph(c,'mul',W/2-14,26,BONE,1);num(c,combo,W/2-4,22,combo>9?O:BONE,2)}
  if(B.bar){const w=130,x=(W-w)/2;R(c,INKC,x-1,6,w+2,8);R(c,'#5A2A24',x,7,w,6);R(c,B.open>0?O:'#B8483A',x,7,Math.max(0,w*B.hp/B.max|0),6);for(const q of B.kind=='moon'?[.33,.66]:B.kind=='god'?[.22,.5,.75]:[])R(c,INKC,x+w*q,7,1,6);if(B.kind=='loop'&&B.i){R(c,INKC,x+w+4,5,8+String(B.i).length*4,10);num(c,B.i,x+w+7,7,O)}}
  if(mode!='play')return;const X=Math.round(W/2)-54;

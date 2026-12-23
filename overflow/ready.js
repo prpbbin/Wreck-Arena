@@ -7,6 +7,8 @@
   setInterval(() => { say.hidden = !(scr === 'home' && boot); }, 300);
   if (!('serviceWorker' in navigator)) return show('', 'Этот браузер не умеет сохранять игру. Открой ссылку в Safari.');
   const had = !!navigator.serviceWorker.controller;
+  // a new version has just been saved: start it at once if the game has not begun
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && scr === 'home' && boot) location.reload(); });
   if (!had) show('Saving the game on this phone...', 'Сохраняю игру…');
   try {
     const reg = await navigator.serviceWorker.register('sw.js');
