@@ -1,6 +1,6 @@
 /* After the game: save every file on the phone, and say so on the title screen. */
 (async () => {
-  const BUILD = 5;
+  const BUILD = 6;
   const say = document.createElement('div');
   say.id = 'off';
   $('app').appendChild(say);

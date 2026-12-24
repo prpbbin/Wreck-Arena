@@ -81,11 +81,11 @@ L[9].boss='god';
 const E_=LEVELS.find(l=>l.inf),N_={n:'Null'};
 const HALL={n:'Boss Hall',s:'old friends',th:'board',tr:'board',boss:'loop',y:560,fill:['none'],tips:[],go(){D('column',40);D('column',150);f(300);FINAL=1}};
 LEVELS.length=0;LEVELS.push(...L,E_,N_,HALL)}
-const IE=30,IN=31,IH=32;let part=0;
+const IE=35,IN=36,IH=37;let part=0;
 const PT=()=>{const L=LEVELS[lvl];return L.parts?L.parts[part]:L};
 /* one entry point for building any place */
 function plan(n){const L=LEVELS[n],p=L.parts?L.parts[part]:L;FINAL=0;ENL=L.fl||['hog','crow','slime','goat'];DEC=L.dc&&L.dc.length?L.dc:p.th=='board'?['eq0']:['tree'];TH=THEMES[p.th];gyy=p.y||L.y||560;gx=0;hh=0;LV.marks.a0=LV.marks.a1=0;LV.gate=null;LV.meet=null;p.go();
- if(L.parts&&!(n==0&&part==0))harden(L.o??L.d);
+ if(L.parts)harden(L.o??L.d);
  if(FINAL||!L.parts){if(!LV.marks.a0||FINAL)arenaReal()}else LEND();return p}
 /* extra danger on flat ground, more of it later in the journey */
 function harden(n){const sp=Math.max(300,(part==1?400:640)-n*24);for(let x=460;x<gh.length-120;x+=sp*(.8+sr(.4))|0){const y=gh[x];if(!(y<PIT))continue;let ok=1;for(let q=-58;q<=58;q+=4)if(!(Math.abs(gh[x+q]-y)<3)){ok=0;break}if(LV.marks.a0&&x>LV.marks.a0-90&&x<LV.marks.a1+90)continue;if(!ok||LV.haz.some(h=>Math.abs(h.x+(h.w||0)/2-x)<110+(h.ax||0))||LV.amb.some(a=>x>a.x0-60&&x<a.x1+60)||LV.items.some(i=>Math.abs(i.x-x)<80)||LV.meet&&Math.abs(LV.meet.x-x)<220||LV.checks.some(c=>Math.abs(c.x-x)<70)||LV.ports.some(p=>Math.abs(p.a.x-x)<80||Math.abs(p.b.x-x)<80)||LV.springs.some(s=>Math.abs(s.x-x)<70)||LV.sol.some(s=>x>s.x-80&&x<s.x+s.w+80&&Math.abs(s.y-y)<240)||LV.pads.some(p=>Math.abs(p.x-x)<140))continue;

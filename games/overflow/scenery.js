@@ -3,7 +3,7 @@ const BGW=1200,BGH=240,SB=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>(v+.5)/
 const pk=h=>rgba(...hx(h)),mixc=(a,b,t)=>{const f=k=>Math.round((a>>k&255)*(1-t)+(b>>k&255)*t);return(255<<24|f(16)<<16|f(8)<<8|f(0))>>>0};
 const ramp=(st,n)=>{const c=st.map(h=>typeof h=='string'?pk(h):h);return Array.from({length:n},(_,i)=>{const t=i/(n-1)*(c.length-1),k=Math.min(c.length-2,t|0);return mixc(c[k],c[k+1],t-k)})};
 const pickR=(r,t,x,y)=>{const v=clamp(t,0,.9999)*(r.length-1),i=v|0;return r[v-i>bay(x,y)?i+1:i]};
-const h2=(x,y)=>{let n=Math.imul(x,374761393)+Math.imul(y,668265263);n=Math.imul(n^n>>>13,1274126177);return((n^n>>>16)>>>0)/4294967296};
+let HS=0;const h2=(x,y)=>{let n=Math.imul(x,374761393)+Math.imul(y+HS*911,668265263);n=Math.imul(n^n>>>13,1274126177);return((n^n>>>16)>>>0)/4294967296};
 /* noise that repeats after BGW pixels, so a layer has no seam */
 const nz1=(x,q,s=0)=>{const n=BGW/q,a=Math.floor(x/q),t=ease(x/q-a),m=k=>h2(((k%n)+n)%n,s*77+q);return lerp(m(a),m(a+1),t)};
 const nz2=(x,y,q,r,s=0)=>{const n=BGW/q,a=Math.floor(x/q),b=Math.floor(y/r),t=ease(x/q-a),u=ease(y/r-b),m=(i,j)=>h2(((i%n)+n)%n,j*31+s*77+q);return lerp(lerp(m(a,b),m(a+1,b),t),lerp(m(a,b+1),m(a+1,b+1),t),u)};
@@ -20,7 +20,7 @@ function peak(L,X,top,base,sl,sr_,C,snow,sd){const H=base-top,bw=Math.max(sl,sr_
 const mtc=(l,m,d,wl,wm,ws,h)=>({l:pk(l),m:pk(m),d:pk(d),wl:pk(wl),wm:pk(wm),ws:pk(ws),h:pk(h),hz:{}});
 function range(L,n,t0,t1,base,C,snow,sd,wd=1){const a=[];for(let i=0;i<n;i++)a.push([(i+h2(sd,i)*.7)*BGW/n,lerp(t0,t1,h2(sd+3,i)),i]);a.sort((p,q)=>p[1]-q[1]);a.b=base;for(const[x,t,i]of a)peak(L,x|0,t|0,base,(.62+h2(sd+7,i)*.45)*wd,(.62+h2(sd+8,i)*.45)*wd,C,snow,sd*13+i);return a}
 
-const wv=(x,...a)=>a.reduce((s,[n,h,p])=>s+Math.sin(x*6.28318/BGW*n+p)*h,0);
+const wv=(x,...a)=>a.reduce((s,[n,h,p])=>s+Math.sin(x*6.28318/BGW*n+p+HS*n*1.31)*h,0);
 /* rolling ground with a bright edge, soft light and patches of fields */
 function hill(L,h,R_,o={}){for(let i=0;i<L.w;i++){const x=L.x0+i,y0=h(x)|0,sl=h(x-4)-h(x+4);for(let y=Math.max(0,y0);y<L.h;y++){const d=y-y0;let v=d/(o.deep||70)+.12-sl*.018+(nz2(x,y*2,24,16,o.sd||1)-.5)*.16+(h2(x>>1,y>>1)>.9?.1:0);if(o.field){const p=nz2(x+d*2,d*3+y0,40,26,3);if(p>.6&&d>3&&d<34)v+=((x+d*2)%5<2?.14:-.1)}if(d<2)v=0;else if(d<4)v-=.14;let c=pickR(R_,v,x,y);if(o.mist){const k=clamp((d-6)/(o.md||44),0,1);if(k>bay(x+1,y+2))c=mixc(c,o.mist,.45)}L.put(x,y,c)}}}
 /* blades of grass and flowers on the closest hill */
@@ -179,10 +179,11 @@ function cloudPaint(P,N){const L=N();if(!P.cl)return null;const c=P.cl.map(pk),h
 const SCN=new Map;const keyOf=th=>{for(const k in THEMES)if(THEMES[k]==th)return k;return'village'};
 function toCv(L){const[c,x]=mk(L.w,L.h),im=x.createImageData(L.w,L.h);new Uint32Array(im.data.buffer).set(L.d);x.putImageData(im,0,0);return c}
 function scene(k,w=BGW,x0=0){const id=k+w+'_'+x0;if(SCN.has(id)){const s=SCN.get(id);SCN.delete(id);SCN.set(id,s);return s}
- const P=PAL[k]||PAL.village,S={k,P,w,x0},N=()=>LYR(w,x0);PAINT[P.k](S,P,N);S.sky=toCv(skyPaint(P,w==BGW?460:w,w==BGW?0:x0%200));const C=cloudPaint(P,N);S.cl=C&&toCv(C);S.L=S.L.map(([L,q,y,v])=>({c:toCv(L),d:w==BGW?L.d:null,k:q,y,v}));if(w==BGW){SCN.set(id,S);const ks=[...SCN.keys()];if(ks.length>3)SCN.delete(ks[0])}return S}
-const lyX=(l,cx)=>{const v=Math.floor(cx*l.k)%BGW;return v<0?v+BGW:v},lyY=(l,vy)=>Math.min(0,Math.round(l.y+vy*l.v));
+ const P=PAL[k]||PAL.village,S={k,P,w,x0},N=()=>LYR(w,x0);HS=S.hs=P.hs||0;try{PAINT[P.k](S,P,N);viewFix(S,P,N)}finally{HS=0}S.sky=toCv(skyPaint(P,w==BGW?460:w,w==BGW?0:x0%200));const C=cloudPaint(P,N);S.cl=C&&toCv(C);S.L=S.L.map(([L,q,y,v],i)=>({c:toCv(L),d:w==BGW?L.d:null,k:q,y,v,o:(S.hs*(211+i*146))%BGW}));if(w==BGW){SCN.set(id,S);const ks=[...SCN.keys()];if(ks.length>3)SCN.delete(ks[0])}return S}
+const lyX=(l,cx)=>{const v=Math.floor(cx*l.k+(l.o||0))%BGW;return v<0?v+BGW:v},lyY=(l,vy)=>Math.min(0,Math.round(l.y+vy*l.v));
 /* cx: camera, vy: -16..34 for low and high places, t: seconds */
-function sceneDraw(c,S,cx,vy,W_,t,o={}){const P=S.P;if(!o.nosky)c.drawImage(S.sky,0,0,Math.min(460,W_+0),VH,0,0,W_,VH);
+function sceneDraw(c,S,...a){HS=S.hs||0;sceneDraw0(c,S,...a);HS=0}
+function sceneDraw0(c,S,cx,vy,W_,t,o={}){const P=S.P;if(!o.nosky)c.drawImage(S.sky,0,0,Math.min(460,W_+0),VH,0,0,W_,VH);
  const tile=(im,x,y)=>{x=((x|0)%BGW+BGW)%BGW;c.drawImage(im,-x,y);if(x+W_>BGW)c.drawImage(im,BGW-x,y)},at=(x,off,m,f)=>{const q=((x-off)%BGW+BGW)%BGW;if(q<W_+m)f(q|0);if(q>BGW-m)f(q-BGW|0)};
  if(o.mid)o.mid();
  if(P.stars)for(let i=0;i<14;i++){const a=.5+.5*Math.sin(t*(1.2+i%3*.5)+i*2);c.globalAlpha=a*.9;R(c,'#FFFFFF',(i*83+17)%W_,(i*37+9)%96,1,1)}c.globalAlpha=1;
@@ -195,7 +196,7 @@ function sceneDraw(c,S,cx,vy,W_,t,o={}){const P=S.P;if(!o.nosky)c.drawImage(S.sk
   if(i==0&&P.k=='sea'){const sx=(P.sun||P.moon)[0]*W_/Math.min(460,W_),y0=122+Y;for(let j=0;j<40;j++){const w=3+j*.5,n=Math.sin(j*2.1+t*2.4)*w*.5;c.globalAlpha=.75-j*.012;if((j+(t*3|0))%3)R(c,P.spark,sx-w/2+n,y0+j,w*(.6+.4*Math.sin(j+t*3)),1)}c.globalAlpha=1;if(P.night)at(330,X,120,q=>{const a=t*.7,d=Math.cos(a);for(let k=0;k<70;k++){c.globalAlpha=.16*(1-k/70);R(c,P.win,q+d*k*1.8,72+Y-k*.09,3,2+k*.2)}c.globalAlpha=1})}
   if(i==0&&(P.k=='vale'||P.k=='alps'||P.k=='isles')&&!P.night&&!P.storm)for(let k=0;k<9;k++){const g=k<5?0:1,x=((g*240+t*(9+g*3)+k%5*9+(k%2)*4)%(W_+90))-40,y=36+g*22+(k%5)*3*(k%2?1:-1)+Math.sin(t*.8+g*2)*4+vy*.3,f=Math.sin(t*7+k*1.3)>0?1:0;R(c,P.nh?P.nh[4]:'#4C5A78',x,y,1,1);R(c,P.nh?P.nh[4]:'#4C5A78',x-2,y-f,2,1);R(c,P.nh?P.nh[4]:'#4C5A78',x+1,y-f,2,1)}
   if(i==(P.k=='alps'?0:1)&&S.falls)for(const[x,y,h,w]of S.falls)at(x,X,10,q=>{for(let j=0;j<h;j++){c.globalAlpha=(P.k=='isles'?1-j/h:.9)*(((j*3-t*46|0)%9+9)%9<6?.95:.6);R(c,P.fall,q-(j>h*.7?1:0),y+Y+j,w+(j>h*.7?2:0),1)}c.globalAlpha=.4;for(let k=0;k<5;k++)R(c,P.fall,q-4+k*3,y+Y+h-3-((t*9+k*3)%6),2,2);c.globalAlpha=1});
-  if(i==1&&P.k=='vale')at(180,X,30,q=>{const y=Y+116+wv(178,[2,9,.6],[5,5,2],[11,2,1])+Math.max(0,Math.cos((178-620)/BGW*6.283)-.72)*90-23|0;for(let b=0;b<4;b++){const a=t*.9+b*1.571;for(let k=2;k<15;k++){R(c,P.night?'#8C98B0':'#FFF6E0',q+Math.cos(a)*k,y+Math.sin(a)*k,1,1);if(k>4)R(c,P.night?'#6A7690':'#E4CFAC',q+Math.cos(a+.16)*k,y+Math.sin(a+.16)*k,1,1)}}});
+  if(i==1&&P.k=='vale'&&!S.md)at(180,X,30,q=>{const y=Y+116+wv(178,[2,9,.6],[5,5,2],[11,2,1])+Math.max(0,Math.cos((178-620)/BGW*6.283)-.72)*90-23|0;for(let b=0;b<4;b++){const a=t*.9+b*1.571;for(let k=2;k<15;k++){R(c,P.night?'#8C98B0':'#FFF6E0',q+Math.cos(a)*k,y+Math.sin(a)*k,1,1);if(k>4)R(c,P.night?'#6A7690':'#E4CFAC',q+Math.cos(a+.16)*k,y+Math.sin(a+.16)*k,1,1)}}});
   if(P.ray&&i==1){c.globalCompositeOperation='lighter';const g=P.moon||P.sun;for(let k=0;k<6;k++){const a=.045+.03*Math.sin(t*.5+k*1.9);c.globalAlpha=a;c.fillStyle=P.ray;const x=g[0]-90+k*46-cx*.02%60;for(let y=0;y<150;y+=2)c.fillRect(x-(y*.62)|0,y,9+k%3*7+y*.09|0,2)}c.globalAlpha=1;c.globalCompositeOperation='source-over'}
   if(P.k=='works'&&i==0)for(let k=0;k<5;k++)at(k*240+60,X,60,q=>{for(let j=0;j<9;j++){const u=(j/9+t*.06)%1;c.globalAlpha=(1-u)*.1;disc(c,P.cl[0],q+Math.sin(u*5+k)*5+u*22,82+Y-u*58,3+u*9)}c.globalAlpha=1});
   if(P.k=='cavern'&&i==1)for(let k=0;k<22;k++){const a=.5+.5*Math.sin(t*1.6+k*2.3);c.globalAlpha=a*.8;R(c,P.glow,((k*67-X*1.2+Math.sin(t*.4+k)*12)%W_+W_)%W_,(k*41-t*3*(1+k%3)%VH+VH*3)%VH,1,1)}c.globalAlpha=1})}

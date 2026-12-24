@@ -117,16 +117,4 @@ stones:LV30('Twelve Stones','if only one can stay',['megal','megal','deadt','roc
  ['Who Is Right','stones','stones','walk gauntlet duel sieve ck fibo fight sortc queue ck long dice graph heart mod3 duel life'],
  ['Everything You Learned','stones','stones','tree wavep duel ck cantor rooms fight quant ck long sink belt heart ck gey orbit mixa duel'],
  ['The First Friend','stones','stones','gauntlet pendgap fight ck mixb crumbsaw duel vec2 ck long sawjump mixa boss walk heart duel hills']],{mid:{0:['twins',2],2:['r_fox',2.05]}})};
-/* the order of the journey: o = the number of an old level */
-const ORD=[0,1,'desert',2,'garden',3,'canyon',4,'reef','marsh',5,'city','bazaar',6,'glacier','ruins','tree',7,'volcano','plains','coast','heap','lake','grove','orbit','turing','hotel',8,'stones',9],NL=ORD.length,OLDTO=ORD.map((v,i)=>[v,i]).filter(q=>typeof q[0]=='number').sort((a,b)=>a[0]-b[0]).map(q=>q[1]);
-Object.assign(PC,{gift_psi(){f(40);gift('p_psi',40);f(90)},gift_grad(){f(40);gift('p_grad',40);f(90)}});
-{const out=[];ORD.forEach((v,i)=>{let L;const d=i*.41;if(typeof v=='number'){L=OLD[v];L.o=v;L.mid={};for(const k in MID){const[a,b]=k.split(',').map(Number);if(a==v)L.mid[b]=MID[k]}}
- else{L=N20[v];L.id=v;L.parts=L.parts.map(([n,th,tr,list],p)=>({n,th,tr,go:road(d+p*.5,list,L.id=='hotel'?{}:{})}))}L.d=d;out.push(L)});
- metFirst(OLD[1],'hare');metFirst(OLD[2],'tort');metFirst(OLD[3],'wolf');metFirst(OLD[4],'mag');metFirst(OLD[5],'owl');OLD[8].mid[2]=['r_tort',1.9];
- for(const k in N20)N20[k].fl=N20[k].fl.map(q=>q=='snakeling'?'cact':q);
- LEVELS.length=0;LEVELS.push(...out,E30,N30,H30)}
 const dOf=n=>{const L=LEVELS[n];return L.inf?Math.min(12,INF.floor*.9+2):L.d??0};
-/* the endless road knows the new pieces too */
-for(const k of['sieve','fibo','sortc','queue','dice','life','quant','sink','wavep','mod3','graph','pend','pendgap','belt','cantor','rooms','tunnel','towers','cliff','mixa','mixb'])CH_.push(d=>PC[k](d));
-const INF_TH=['village','forest','mountain','harbor','sky','clock','summit','board','dune','garden','mesa_d','reef','marsh','town_n','ice','ruin','volc','plain','fract','lake_n','grove','orbit','tape','hotel','stones'],INF_TR=['village','forest','mountain','harbor','sky','clock','summit','board','dune','garden','mesa','reef','marsh','town','ice','ruin','volc','plain','fract','lake','grove','orbit','tape','hotel','stones'];
-infRoll=function(){const bs=['loop','twins','stack','rec','kraken','sine','dead','moon',...AK.map(k=>'r_'+k),'god'];INF.seed=Math.random()*1e6|0;const i=INF.seed%INF_TH.length;ENDLESS.th=INF_TH[i];ENDLESS.tr=INF_TR[i];ENDLESS.boss=bs[(INF.floor*3+INF.seed)%Math.min(bs.length,4+INF.floor*2)]};

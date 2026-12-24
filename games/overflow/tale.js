@@ -40,23 +40,16 @@ const PREF={
 const POSTF={rac:'I was wrong about your place.',frog:'612 was the right number.',oct:'Now all eight arms agree.',spi:'I will draw the line again.',snake:'I said somebody lies. It was me.',deer:'There is enough light.',hare:'I ran from you. Not with you.',mag:'I will make a new box: "friends".',owl:'I asked the wrong question.',wolf:'All of me is sorry.',tort:'Waiting is not peace. I see it now.',fox:'...'};
 /* pages at the end of a level. The old pictures stay, new ones follow */
 const TALE={
- 1:[['hare','The road is shorter with a friend.','']],
- desert:[['fox','Three holes and one desert. Not bad!','Who is next?']],
- 3:[['tort','You run ahead. I will come.','I always come.']],
- garden:[['deer','How many of us are there?',''],['tort','As many as he made mistakes.','']],
- 5:[['wolf','Ten steps, and somebody is always beside you.','']],
- canyon:[['rac','Hare, Fox, Cat, Wolf ... no. By the tail!','Yes. Perfect.']],
- 7:[['mag','I lost my box of names once.','I will not lose yours.']],
- reef:[['oct','I hugged everybody at the same time.','It is easy for me.']],
+ desert:[['fox','Three holes and one desert. Not bad!','Who is next?'],['hare','The road is shorter with a friend.','']],
+ garden:[['deer','How many of us are there?',''],['tort','As many as he made mistakes.',''],['tort','You run ahead. I will come.','I always come.']],
+ canyon:[['wolf','Ten steps, and somebody is always beside you.',''],['rac','Hare, Fox, Cat, Wolf ... no. By the tail!','Yes. Perfect.']],
+ reef:[['mag','I lost my box of names once.','I will not lose yours.'],['oct','I hugged everybody at the same time.','It is easy for me.']],
  marsh:[['@fire','That night ten holes sat around one fire.','It was warm.'],['@fire:frog','Promise! A hole never fights a hole.',''],['@fire:fox','Promise.',''],['@far','Far away somebody picked up the chalk.','He wrote one sentence on the board.']],
- 10:[['owl','There is a sentence in the sky.','"THE WORLD CAN HOLD ONLY ONE MISTAKE."'],['fox','He lies. Right?','... Right?']],
- city:[['spi','When we are strong, the world loses numbers.',''],['tort','Then who should stop?',''],['','Nobody answered.','']],
- bazaar:[['mag','Something is missing in every box.',''],['rac','Why do you all look at me?','']],
- 13:[['wolf','I will say sorry after he says it.',''],['rac','I will say sorry after he says it.',''],['','They are still waiting.','']],
+ city:[['owl','There is a sentence in the sky.','"THE WORLD CAN HOLD ONLY ONE MISTAKE."'],['fox','He lies. Right?','... Right?'],['spi','When we are strong, the world loses numbers.',''],['tort','Then who should stop?',''],['','Nobody answered.','']],
+ bazaar:[['mag','Something is missing in every box.',''],['rac','Why do you all look at me?',''],['wolf','I will say sorry after he says it.',''],['rac','I will say sorry after he says it.',''],['','They are still waiting.','']],
  glacier:[['hare','You won with my speed.','Is that fair?'],['','Hare did not come to the fire that night.','']],
  ruins:[['snake','Ask the Fox where he was last night.','Just ask.'],['fox','I was everywhere. As always.','Why?']],
- tree:[['owl','One. Not thirteen. One.','']],
- 17:[['@vote','They voted under the moon.','Six for peace. Six against.'],['@vote','The cat had the last voice.','But nobody asked a cat.'],['@vote:owl','Then let the strongest stay.',''],['','In the morning there were no friends.','']],
+ tree:[['owl','One. Not thirteen. One.',''],['@vote','They voted under the moon.','Six for peace. Six against.'],['@vote','The cat had the last voice.','But nobody asked a cat.'],['@vote:owl','Then let the strongest stay.',''],['','In the morning there were no friends.','']],
  volcano:[['rac',POSTF.rac,'Go. The frog waits on the plains.']],
  plains:[['frog',POSTF.frog,'I should count to the end next time.']],
  coast:[['oct',POSTF.oct,'']],
@@ -66,7 +59,7 @@ const TALE={
  orbit:[['hare',POSTF.hare,'You can keep the speed. It is yours.']],
  turing:[['mag',POSTF.mag,''],['owl',POSTF.owl,'Not "who stays?" But "who wrote it?"']],
  hotel:[['wolf',POSTF.wolf,'']],
- 27:[['tort',POSTF.tort,'Only the Fox is left.']],
+ 8:[['tort',POSTF.tort,'Only the Fox is left.']],
  stones:[['@kneel','The cat stopped one step before the Fox.','And did not strike.'],['fox','... Why?',''],['@all','Out of the smoke came Hare, and Lim, and Phi.','Then all of them.'],['@all:owl','He wrote: "only one mistake".','He never counted us as a WE.'],['@all:fox','One mistake with thirteen tails.','Let us go and tell him.']]};
 const nameOf=k=>k?AN[k].n:'';
 /* a stage: the land, the ground, and everybody on it */
@@ -86,16 +79,16 @@ function pageOf(q,ctx={}){let[who,a,b]=q;let sp=null;if(who[0]=='@'){[who,sp]=wh
 const pagesOf=(l,ctx)=>(l||[]).map(q=>pageOf(q,ctx));
 const tkey=n=>{const L=LEVELS[n];return L.id||(L.o==8?'8':String(n))};
 /* pages after a level: the old drawing first */
-function endPages(n){const L=LEVELS[n],r=[];if(L.o!=null&&SC[L.o])r.push(SC[L.o]);const T=TALE[L.id||n];if(T)r.push(...pagesOf(T,{lv:n,pt:2}));return r}
+function endPages(n){const L=LEVELS[n],r=[];if(L.o!=null&&SC[L.o])r.push(SC[L.o]);const T=TALE[L.id||(L.o==8?'8':'-')];if(T)r.push(...pagesOf(T,{lv:n,pt:2}));return r}
 /* talk without leaving the place */
 function talk(l,end){if(window.__fast||!l||!l.length){end&&end();return}const tr=AU.cur,hs=!scr;storyGo(pagesOf(l),()=>{paused=false;key.l=key.r=key.d=0;AU.track(B&&B.bar?BK[B.kind].tr:PT().tr||LEVELS[lvl].tr);end&&end()});if(l[0][0]&&!(B&&B.bar))AU.track('fire')}
 /* meeting on the road */
-let MT=null;
-function placeMeet(){MT=null;const L=LEVELS[lvl];if(!LV.meet||!L.meet||part)return;MT={k:L.meet,x:LV.meet.x,y:gyAt(LV.meet.x)};FOES=FOES.filter(e=>Math.abs(e.x-MT.x)>150)}
+let MT=null;const LV_TREE=ORD.indexOf('tree');
+function placeMeet(){MT=null;const L=LEVELS[lvl];const mk_=L.parts&&L.parts[part].meet;if(!LV.meet||!mk_)return;MT={k:mk_,x:LV.meet.x,y:gyAt(LV.meet.x)};FOES=FOES.filter(e=>Math.abs(e.x-MT.x)>150)}
 function meetStep(){if(!MT||B&&B.bar)return;const d=MT.x-P.x-4;if(!MT.done&&!SV.un['m_'+MT.k]&&d<62&&d>-40&&P.on){MT.done=1;const k=MT.k;P.vx=0;talk(MEETS[k],()=>{SV.un['m_'+k]=1;SV.un['p_'+AN[k].pg]=1;SV.pq=AN[k].pg;save();S.sup(2);jolt(5,.1);title('New: '+PG[AN[k].pg].n,PG[AN[k].pg].c,2.6);usedB.prog=0;LV.les.push({x:P.x-10,b:'prog',t:PG[AN[k].pg].d.split('.')[0]+'. Try it!'});for(let i=0;i<14;i++)bits.push({x:MT?MT.x:P.x,y:P.y-20,got:0,i,pull:1,dl:.2+i*.05});MT=null;lu=''})}else if(!MT.done&&SV.un['m_'+MT.k])MT=null}
 function meetDraw(c){if(!MT)return;const x=MT.x-cx,y=MT.y-cy+1;if(x<-50||x>W+50)return;const nr_=Math.abs(MT.x-P.x)<130;beast(c,MT.k,x,y-(nr_?Math.abs(Math.sin(clock*5))*3:0),{K:2,dir:P.x<MT.x?-1:1,t:clock,mat:m1,rim:.6,blink:clock%3.1<.13});for(let i=0;i<8;i++){const a=clock*1.4+i*.785;R(c,i%2?O:BONE,x+Math.cos(a)*30,y-22+Math.sin(a)*24,2,2)}}
 /* how many still call you a friend: shown on the map and before a level */
 const FIGHT={volcano:['rac'],plains:['frog'],coast:['oct'],heap:['spi'],lake:['snake'],grove:['deer'],orbit:['hare'],turing:['mag','owl'],hotel:['wolf'],8:['tort'],stones:['fox']};
-function trust(){let m=0;for(const k of AK)if(SV.un['m_'+k])m++;const quarrel=!!SV.cl[17];if(!quarrel)return[m,m];let b=0;for(const k in FIGHT)for(const a of FIGHT[k])if(SV.un['s_'+AN[a].pg])b++;return[b,m]}
+function trust(){let m=0;for(const k of AK)if(SV.un['m_'+k])m++;const quarrel=!!SV.cl[LV_TREE];if(!quarrel)return[m,m];let b=0;for(const k in FIGHT)for(const a of FIGHT[k])if(SV.un['s_'+AN[a].pg])b++;return[b,m]}
 /* the old hands: missing gifts of places already passed */
-function grantMissed(){if(lvl>=NL)return;for(let i=0;i<lvl;i++){const k=LEVELS[i].meet;if(k)SV.un['p_'+AN[k].pg]=1}if(lvl>22)SV.un.p_psi=1;if(lvl>23)SV.un.p_grad=1}
+function grantMissed(){if(lvl>=NL)return;for(let i=0;i<lvl;i++)for(const q of LEVELS[i].parts){const k=q.meet;if(k)SV.un['p_'+AN[k].pg]=1}if(lvl>ORD.indexOf('lake'))SV.un.p_psi=1;if(lvl>ORD.indexOf('grove'))SV.un.p_grad=1}

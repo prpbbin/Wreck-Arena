@@ -38,14 +38,14 @@ function start(x=40){
  ens=[];for(const e of FOES)if(e.x>x+90){const o=mkFoe(e.k,e.x,e);o.y=gyAt(e.x+5)-o.h-(e.up||0);if(e.k=='stack'){o.h=36;o.y=gyAt(e.x)-36}if(e.k=='slime'){sizeSlime(o);o.y=gyAt(e.x+o.w/2)-o.h-2}if(e.k=='bat')o.y=Math.max(ce?ce[e.x|0]+4:0,gyAt(e.x)-150);const dq=dOf(lvl);if(o.k!='stack')o.hp*=1+dq*.04;if(Math.random()<.045&&!['slime','bat','fish','comp'].includes(o.k)){o.gold=1;o.hp*=2.5}ens.push(o)}
  bits=LV.bits.map((b,i)=>({x:b.x,y:b.rel?gyAt(b.x)+b.rel:b.y,got:b.x<x-30,i}));items=LV.items.filter(i=>i.x>x-20||i.k=='prime'||i.k=='relic'||i.k=='gift').filter(i=>!(i.k=='relic'&&SV.sup.includes(i.n))&&!(i.k=='gift'&&SV.un[i.g])).map(i=>({...i}));checks=LV.checks.map(c=>({x:c.x,y:gyAt(c.x),on:c.x<=x+5}));springs=LV.springs.map(s=>({...s,y:gyAt(s.x),t:0}));
  CFG.hp=maxHp();for(const a of LV.amb)a.st=a.x1<x+60?2:0;slices.length=0;CT=null;cutCd=0;back=0;flipB=1;const keep=P?P.bits:SV.bank;P={x:x-4,y:gyAt(x)-14,w:8,h:14,vx:0,vy:0,dir:1,on:1,co:0,bf:0,dT:0,dC:0,air:1,ws:0,wc:0,wr:0,lk:0,aT:0,aC:0,cb:0,cbT:0,inv:0,hp:CFG.hp,an:0,roll:0,dive:0,bits:keep,K:1,idle:0,safe:x,sy:gyAt(x),hits:new Set,blink:0,held:0};
- F={st:'idle',cd:0,t:0,ab:null,n:0,last:null,d:[],got:[]};bl=[];fxs=[];ghosts=[];hist=[];brk=0;weapon=null;meter=0;undoCd=0;sup=null;cut=null;lock=false;stop=shake=slowmo=tide=0;dawn=0;combo=0;mode='play';tail=Array.from({length:8},(_,i)=>[P.x-i*2,P.y+8]);
+ F={st:'idle',cd:0,t:0,ab:null,n:0,last:null,d:[],got:[]};bl=[];fxs=[];ghosts=[];hist=[];brk=0;weapon=null;meter=0;undoCd=0;sup=null;cut=null;FX=null;fxCd=0;lock=false;stop=shake=slowmo=tide=0;dawn=0;combo=0;mode='play';tail=Array.from({length:8},(_,i)=>[P.x-i*2,P.y+8]);
  const mb=midOf(lvl,part),bk=mb?mb[0]:LEVELS[lvl].boss||'loop',K=BK[bk],bm_=mb?mb[1]:LEVELS[lvl].inf?.6+INF.floor*.07:1;Object.assign(LAW,{flip:0,mir:0,ice:0,t:1});portT=0;B={st:mb&&x>A1?'gone':'sky',mid:!!mb,kind:bk,x:A0+190,y:0,r:K.r,hp:K.hp*bm_*(K.an?bm_>=1.3?2.1:bm_>=1?1.55:1:1),max:K.hp*bm_*(K.an?bm_>=1.3?2.1:bm_>=1?1.55:1:1),m:bm_,an:K.an||null,bm:[],tr:[],th:[],dir:-1,ph:1,t:0,vx:0,vy:0,a:0,n:0,hurt:0,open:0,gone:[],r2:0};cam=Math.max(0,P.x-W*.4);cmy=P.y-104;AU.quiet(0);$('card').hidden=true;
 }
 /* ---------- fortune ---------- */
 const LINE=94,COL=6;
 const newDigit=(c,first)=>({n:1+(Math.random()*9|0),c,y:first?rnd(56,-14):-18});
 function fortune(){
- if(mode!='play'||cut||paused||CT||!has('luck')&&brk<=0)return;
+ if(mode!='play'||cut||paused||CT||FX||sup&&sup.k==0||!has('luck')&&brk<=0)return;
  if(brk>0){if(wcd<=0){const o=WP.filter(w=>w!=weapon);weapon=o[Math.random()*3|0];wcd=1;S.spin();S.swap();burst(P.x+4,P.y-4,10,'#DDA24A',1)}return}
  if(F.st=='idle'){if(F.cd>0)return;F.st='spin';F.t=CFG.spinT;const o=powers().filter(a=>a!=F.last);F.ab=o[Math.random()*o.length|0];F.got=[]}
  else if(F.st=='catch'){const g=F.d.filter(d=>Math.abs(d.y+7-LINE)<CFG.tol);take(g.length?g:[null])}
@@ -82,7 +82,7 @@ function undo(){if(!has('undo')||mode!='play'||cut||undoCd>0||hist.length<3)retu
 function goBreak(){if(brk>0||mode!='play')return;brk=CFG.breakT;meter=1;weapon=WP[Math.random()*4|0];wcd=.3;if(F.st!='held'){F.st='idle';F.d=[]}title('Matrix Break','Change your weapon every second',1.7);S.brk();jolt(6,.14)}
 
 /* ---------- super fortune ---------- */
-const superOk=()=>supers().length&&P.bits>=CFG.superBits&&P.hp>1&&!sup&&!cut&&mode=='play';
+const superOk=()=>supers().length&&!FX&&F.st!='spin'&&F.st!='catch'&&P.bits>=CFG.superBits&&P.hp>1&&!sup&&!cut&&mode=='play';
 function superFortune(k){if(!superOk()){if(mode=='play'&&!cut&&!sup)hint(P.hp<2?'Super costs 1 heart. You need 2':'Super costs '+CFG.superBits+' bits and 1 heart',2);return}
  P.bits-=CFG.superBits;P.hp--;const sl=supers();let q=k??sl[Math.random()*sl.length|0];if(k==null&&q==lastSup&&sl.length>1)q=sl[(sl.indexOf(q)+1)%sl.length];lastSup=q;cut={k:q,t:0,len:3,hit:0};F.st='idle';F.d=[];S.rise();AU.quiet(1);$('hint').className='';$('title').className=''}
 function superGo(k){cut=null;AU.quiet(0);sup={k,t:SUP[k].d,y:P.sy+6,x:P.x+4+P.dir*70,hy:P.y-34,tick:0};P.inv=1.2;jolt(6,.05);
@@ -103,7 +103,7 @@ function harm(e,d,dx=0){
  if(brk<=0){meter+=CFG.meterHit*(1+Math.min(1,combo*.06));if(meter>=1)goBreak()}
  if(e.k=='stack'){let k=Math.ceil(d/1.3);while(k-->0){if(e.n>0){e.n--;e.y+=7;burst(x,e.y,5,'#A8A08B')}else{e.dead=1;break}}}else{e.hp-=d;if(!e.r)e.vx+=dx*80;if(e.hp<=0)e.dead=1}
  if(e.r){if(e.hp<=0)bossDie();else if(e.kind=='moon'&&e.hp<e.max*(e.ph==1?.66:.33)&&e.ph<3&&!e.up)e.up=1;return}
- if(e.dead){perkKill(e,x,y);SV.kn=SV.kn||{};const nk=e.k=='mini'?'crow':e.k;if(!SV.kn[nk]&&NB[nk]){SV.kn[nk]=1;hint('Notebook: '+NB[nk][0]+' = '+NB[nk][1],2.4)}if(e.k=='tent')B.cut++;S.kill();burst(x,y,16,'#B8483A',1);jolt(3,.075);loot(e);P.air=1;if(e.k=='crow'&&!(sup&&sup.k!=3))for(const s of[-1,1])ens.push(mkFoe('mini',x+s*6,{y:y-4,vx:s*120,vy:-70,st:1,c:.9,t:0}));if(e.k=='slime'&&e.n>1)for(const s of[-1,1]){const q=mkFoe('slime',x+s*e.w*.25,{n:e.n-1,boss:e.boss});sizeSlime(q);q.x=clamp(x+s*e.w*.28-q.w/2,3,LW-q.w-3);q.y=e.y+e.h-q.h-3;q.vx=s*110;q.vy=-150;q.c=rnd(.9,.4);q.t=0;q.st=0;ens.push(q)}if(P.hp<CFG.hp&&Math.random()<.05)items.push({k:'heart',x:x-3,y:Math.min(y,gyAt(x)-12)})}
+ if(e.dead){perkKill(e,x,y);if(e.k!='mini'&&e.k!='tent')fxDrop(x,y,e.gold);SV.kn=SV.kn||{};const nk=e.k=='mini'?'crow':e.k;if(!SV.kn[nk]&&NB[nk]){SV.kn[nk]=1;hint('Notebook: '+NB[nk][0]+' = '+NB[nk][1],2.4)}if(e.k=='tent')B.cut++;S.kill();burst(x,y,16,'#B8483A',1);jolt(3,.075);loot(e);P.air=1;if(e.k=='crow'&&!(sup&&sup.k!=3))for(const s of[-1,1])ens.push(mkFoe('mini',x+s*6,{y:y-4,vx:s*120,vy:-70,st:1,c:.9,t:0}));if(e.k=='slime'&&e.n>1)for(const s of[-1,1]){const q=mkFoe('slime',x+s*e.w*.25,{n:e.n-1,boss:e.boss});sizeSlime(q);q.x=clamp(x+s*e.w*.28-q.w/2,3,LW-q.w-3);q.y=e.y+e.h-q.h-3;q.vx=s*110;q.vy=-150;q.c=rnd(.9,.4);q.t=0;q.st=0;ens.push(q)}if(P.hp<CFG.hp&&Math.random()<.05)items.push({k:'heart',x:x-3,y:Math.min(y,gyAt(x)-12)})}
 }
 function ouch(sx){if(P.inv>0||P.dT>0||P.hyp>0||mode!='play'||(sup&&(sup.k==3||sup.k==0)))return false;if(P.psi>0){P.psi=0;P.inv=1;S.swap();rings.push({x:P.x+4-P.dir*36,y:P.y+7,r:4,m:40,t:.35});burst(P.x+4-P.dir*36,P.y+7,16,'#B4E8FF',1);title('That one was not real','',1);return false}if(has('mirror')&&CAUSE=='shot'&&Math.random()<.34||has('tunnel')&&Math.random()<.2){P.inv=.7;S.parry();burst(P.x+4,P.y+7,10,'#B4E8FF',1);return false}if(has('mutex')&&!(P.mt>0)){P.mt=12;P.inv=1;S.parry();rings.push({x:P.x+4,y:P.y+7,r:6,m:34,t:.35});jolt(3,.05);return false}hitsL++;P.hp--;P.why=CAUSE;P.inv=has('salt')?1.8:1;P.vx=(P.x+4<sx?-1:1)*150;P.vy=-130;P.on=0;P.roll=P.dive=0;P.lk=.18;jolt(6,.1);S.hurt();burst(P.x+4,P.y+7,12,'#171D1F',1);combo=0;if(P.hp<=0)die();else if(HZ[CAUSE]){back=.16;P.lk=.4;P.inv=9}return true}
 let tried=0,deaths=0,flipB=1;
@@ -142,13 +142,13 @@ function heroStep(dt){
  if(!p.on&&!p.ws&&!p.dive&&p.dT<=0)for(const s of[p.wcs||p.dir,-(p.wcs||p.dir)])if(blk(p,p.x+s*3.5,p.y+2)&&blk(p,p.x+s*3.5,p.y-3)){p.wc=.2;p.wcs=s;p.air=1;break}
  /* jump */
  if(p.bf>0&&live&&p.stun<=0){
-  if(p.co>0||p.on){p.vy=-(CFG.jump+Math.min(46,Math.abs(p.vx)*.13)+(big?40:0))+Math.min(0,p.vx*sl*.45);p.co=p.bf=0;p.on=0;p.held=1;sqv=5;S.jump();flipB^=1;JC++;if(TH.swim)p.vy*=.84;if(TH.low)p.vy*=.92;for(let i=0;i<5;i++)puff(p.x+4,p.y+14)}
+  if(p.co>0||p.on){p.vy=-(CFG.jump+Math.min(46,Math.abs(p.vx)*.13)+(big?40:0))+Math.min(0,p.vx*sl*.45);p.co=p.bf=0;p.cv=p.gs&&SFN[p.gs.k]&&Math.abs(p.gs.vx_)>30?p.gs.vx_*.94:0;p.on=0;p.held=1;sqv=5;S.jump();flipB^=1;JC++;if(TH.swim)p.vy*=.84;if(TH.low)p.vy*=.92;for(let i=0;i<5;i++)puff(p.x+4,p.y+14)}
   else if(p.wc>0){const s=p.wcs;p.vy=-246;p.vx=-s*(want==s?150:182);p.dir=-s;p.lk=.13;p.bf=p.wc=0;p.wr=0;p.held=2;p.ws=0;sqv=5.5;S.wall();for(let i=0;i<7;i++)puff(p.x+4+s*5,p.y+10);jolt(1);p.dj=1}
   else if(has('dj')&&p.dj&&!p.dive&&!(p.vy>0&&flo(p,p.y+14)-p.y-14<16)){p.dj=0;p.vy=-208;p.bf=0;p.held=1;p.roll=0;sqv=5;S.wall();rings.push({x:p.x+4,y:p.y+14,r:3,m:20,t:.25});if(want)p.vx=want*Math.max(100,Math.abs(p.vx));burst(p.x+4,p.y+14,5,'#DDA24A',1)}
   else if(TH.swim&&p.sw_<=0){p.sw_=.24;p.vy=-122;p.bf=0;p.held=2;p.roll=p.dive=0;sqv=4;S.land(.3);for(let i=0;i<4;i++)fxs.push({x:p.x+rnd(8),y:p.y+14,vx:rnd(20,-20),vy:rnd(30,5),t:.5,col:'#D8FFF4',n:-1,g:-90})}
  }
  /* move */
- const sp=p.vx/Math.sqrt(1+sl*sl),wall=moveX(p,sp*dt);
+ const sp=p.vx/Math.sqrt(1+sl*sl),wall=moveX(p,sp*dt);if(p.cv){if(p.on||p.ws||p.dT>0||p.dive)p.cv=0;else if(moveX(p,p.cv*dt))p.cv=0}
  if(wall){const hard=Math.abs(p.vx);if(p.roll&&hard>120){p.vx*=-.45;p.vy=-110;p.on=0;p.roll=0;jolt(3);S.land(1)}else{if(want&&hard>96&&p.wr<-.3&&want==sgn(p.vx)&&p.dT<=0){p.wr=.36;p.vy=-Math.min(310,hard*1.25+70);p.on=0;p.held=1;S.run()}p.vx=0}}
  if(p.wr>0&&want&&!blk(p,p.x+want*2,p.y)){p.vx=want*120;p.wr=0}
  if(p.ws&&p.vy>-110&&p.vy<=36&&!blk(p,p.x+want*3,p.y-15)){p.vy=-165}
@@ -171,7 +171,7 @@ function heroStep(dt){
  portT-=dt;for(const q of LV.ports)if(portT<=0&&Math.hypot(q.a.x-p.x-4,q.a.y-p.y-7)<16){portT=.6;rings.push({x:q.a.x,y:q.a.y,r:30,m:4,t:.4});p.x=q.b.x-4;p.y=q.b.y-8;unstick(p);cam+=q.b.x-q.a.x;cmy+=q.b.y-q.a.y;p.vx=Math.max(120,Math.abs(p.vx));p.dir=1;rings.push({x:q.b.x,y:q.b.y,r:6,m:46,t:.4});tail.forEach(t=>{t[0]=p.x;t[1]=p.y+8});hist=[];S.swap();S.mat();jolt(4,.06)}
  for(const c of checks)if(!c.on&&p.x+4>c.x&&Math.abs(p.x-c.x)<60&&Math.abs(p.y-c.y)<90){c.on=1;chk=c.x;p.hp=Math.min(CFG.hp,p.hp+1);S.check();burst(c.x,c.y-24,16,'#F3D79A');save()}
  bitT-=dt;if(bitT<0)bitRun=0;for(const b of bits){if(b.got||Math.abs(b.x-p.x)>90&&!b.pull)continue;if(b.dl>0){b.dl-=dt;continue}const dx=p.x+4-b.x,dy=p.y+7-b.y,d=Math.hypot(dx,dy);if(d<(SV.up.mag?82:36)||b.pull){const v=Math.min(420,120+900/(d+4)+(b.pull?150:0));b.x+=dx/(d||1)*v*dt;b.y+=dy/(d||1)*v*dt}if(d<11){b.got=1;p.bits=Math.min(999,p.bits+1);S.bit(bitRun++);bitT=.5;fxs.push({x:b.x,y:b.y,vx:0,vy:-20,t:.2,col:'#F0E8D6',n:-1,g:0})}}
- for(const i of items)if(!i.got&&ov(p,{x:i.x-3,y:i.y-3,w:13,h:13})){if(i.k=='heart'){if(p.hp>=CFG.hp)continue;p.hp++;S.heart()}else if(i.k=='shard')goBreak();else pick(i);i.got=1;burst(i.x+4,i.y+4,14,'#DDA24A',1)}
+ for(const i of items)if(!i.got&&ov(p,{x:i.x-3,y:i.y-3,w:13,h:13})){if(i.k=='heart'){if(p.hp>=CFG.hp)continue;p.hp++;S.heart()}else if(i.k=='shard')goBreak();else if(i.k=='fx')fxPick(i);else pick(i);i.got=1;burst(i.x+4,i.y+4,14,'#DDA24A',1)}
  /* hits */
  if(p.aT>0&&p.w0!='pi'&&p.w0!='vec'){const w0=p.w0,k=big?3:1,w=(w0=='div'?36:w0=='sum'?30:p.cb==2?26:21)*k,h=(w0?30:p.cb==2?26:20)*k,b={x:p.dir>0?p.x+2:p.x+6-w,y:p.y+7-h*(big?.75:.5),w,h},d=(w0=='div'?2.5:w0=='sum'?3.5:p.cb==2?2:1)*(big?3:1)*(1+(SV.up.claw||0)*.3);
   PLAIN=!w0&&!big;for(const e of ens)if(!e.dead&&!p.hits.has(e)&&ov(b,e)){p.hits.add(e);harm(e,d,p.dir);if(p.cb==2&&!e.dead&&e.k!='stack'){if(!guarded(e)){e.fling=1;e.vy=-130;e.vx=p.dir*120}}}PLAIN=0;
@@ -247,6 +247,7 @@ function bossDie(){const b=B;b.on=0;b.bar=0;b.bm=[];Object.assign(LAW,{flip:0,mi
 /* ---------- main step ---------- */
 function step(dt){
  if(paused||st||ld||!P)return;clock+=dt;if(hintT>0&&(hintT-=dt)<=0)$('hint').className='';
+ if(FX||fxCd>0){fxStep(dt);if(FX){for(const p of fxs){p.t-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt}fxs=fxs.filter(p=>p.t>0);for(const l of[ghosts,rings]){for(const g of l){g.t-=dt;if(g.m)g.r=lerp(g.r,g.m,8*dt)}for(let i=l.length;i--;)if(l[i].t<=0)l.splice(i,1)}shake=Math.max(0,shake-dt*22);{const p=P.x+4+FX.d*34,q=P.y;cam+=(clamp(p-W/2,0,LW-W)-cam)*(1-Math.exp(-dt*4));cmy+=(Math.min(q-90,WH-VH)-cmy)*(1-Math.exp(-dt*4))}return}}
  if(cut){cut.t+=dt;if(cut.t<.75){if((cut.t*16|0)!=cut.sp){cut.sp=cut.t*16|0;S.spin()}}else if(!cut.hit){cut.hit=1;S.sup(cut.k);title(SUP[cut.k].n,SUP[cut.k].s,2.1);jolt(6)}shake=Math.max(0,shake-dt*20);if(cut.t>cut.len)superGo(cut.k);return}
  shake=Math.max(0,shake-dt*22);if(stop>0){stop-=dt;return}
  if(slowmo>0){slowmo-=dt;dt*=.25}if(mode=='play')time+=dt;

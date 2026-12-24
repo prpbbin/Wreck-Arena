@@ -59,7 +59,7 @@ cliff(d){f(90);so('rock',-60,-186,26,138);col(-20,6,20,-34);cl(-138);f(60);en(-2
 mixa(d){pf('num',14,-6,30,9,{n:7});pf('num',58,-14,30,9,{n:9});pf('cell',104,-4,42,9,{t:0,ph:0});pf('dice',170,-8,36,12,{id:DID++,t:0,ph:.4});arc(16,190,7,26,-34);g(224)},
 mixb(d){pf('sink',14,-10,40,9,{});pf('qgh',76,-10,40,9,{t:0});pf('sink',138,-22,40,9,{});saw(116,-60,0,26,2,9);pf('qgh',200,-14,40,9,{t:.2});arc(16,220,8,30,-40);g(256)}});
 /* hooks */
-const kick=(s,dt)=>{const ox=s.x,oy=s.y;SFN[s.k](s,dt);if(P.on&&P.gs==s){if(s.off){P.gs=null;P.on=0;return}const d=s.x-ox;if(Math.abs(d)<9&&!blk(P,P.x+d,P.y))P.x+=d;if(Math.abs(s.y-oy)<9)P.y=s.y-P.h}if(s.k=='num'&&!s.fib&&!isP(s.n)&&P.on&&P.gs==s&&!s.c)s.c=.2};
+const kick=(s,dt)=>{const ox=s.x,oy=s.y;SFN[s.k](s,dt);s.vx_=Math.abs(s.x-ox)<9&&dt>0?(s.x-ox)/dt:0;if(P.on&&P.gs==s){if(s.off){P.gs=null;P.on=0;return}const d=s.x-ox;if(Math.abs(d)<9&&!blk(P,P.x+d,P.y))P.x+=d;if(Math.abs(s.y-oy)<9)P.y=s.y-P.h}if(s.k=='num'&&!s.fib&&!isP(s.n)&&P.on&&P.gs==s&&!s.c)s.c=.2};
 const HAZ2={
 pend(h,px,py){const a=Math.sin(h.t*h.sp+h.ph)*h.am;h.x=h.x0+Math.sin(a)*h.L;h.y=h.y0+Math.cos(a)*h.L;if(Math.hypot(h.x-px,h.y-py)<h.r+5)ouch(h.x)},
 gey(h,px,py){const c=(h.t+h.ph)%h.per/h.per;h.on=c>.58&&c<.92;h.pre=c>.36&&c<=.58;h.u=lerp(h.u||0,h.on?1:0,.25);if(h.on&&Math.abs(h.x-px)<9&&py>h.y-h.h&&py<h.y+6)ouch(h.x);if(h.pre&&Math.random()<.4)fxs.push({x:h.x+rnd(8,-8),y:h.y-2,vx:rnd(16,-16),vy:-rnd(70,30),t:.5,col:TH.lava?'#FFB050':'#D8F0F4',n:-1,g:160})}};

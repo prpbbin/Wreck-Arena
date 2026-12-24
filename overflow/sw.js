@@ -1,6 +1,6 @@
 /* Keeps the whole game on the phone. Files come from the phone first, so a slow or blocked network never matters.
    VERSION changes with the files (app.py writes it): the browser then downloads the new set and uses it on the next start. */
-const VERSION = 'overflow-e5dbf139f857';
+const VERSION = 'overflow-b9cc591e29ec';
 const FILES = [
   './',
   'app.js',
@@ -21,11 +21,16 @@ const FILES = [
   '../games/overflow/levels2.js',
   '../games/overflow/journey.js',
   '../games/overflow/road2.js',
+  '../games/overflow/views.js',
+  '../games/overflow/road3.js',
   '../games/overflow/levels30.js',
+  '../games/overflow/levels35.js',
   '../games/overflow/foes.js',
   '../games/overflow/game.js',
   '../games/overflow/bosses.js',
   '../games/overflow/bosses2.js',
+  '../games/overflow/bosses35.js',
+  '../games/overflow/plane.js',
   '../games/overflow/progs.js',
   '../games/overflow/rivals.js',
   '../games/overflow/meta.js',

@@ -19,7 +19,7 @@ const PO=Object.keys(PG),pown=()=>SV.test?PO:PO.filter(k=>SV.un['p_'+k]),strong=
 const curP=()=>{const l=pown();return l.includes(SV.pq)?SV.pq:l[0]};
 function progNext(){const l=pown();if(l.length<2)return;let i=l.indexOf(curP());SV.pq=l[(i+1)%l.length];S.bit(i%5);hint(PG[SV.pq].n+':  '+PG[SV.pq].c,1.8);lu=''}
 const cdOf=k=>PG[k].cd*(strong(k)?.65:1)*(has('cache')?.8:1);
-function runProg(k){k=k||curP();if(!k||mode!='play'||cut||CT||pcd[k]>0)return;const s=strong(k);if(PRUN[k](s)===false)return;PROGHIT=clock+1.6;pcd[k]=cdOf(k);for(const q in PG)if(q!=k&&!(pcd[q]>2.6))pcd[q]=k=='goto'?Math.max(pcd[q]||0,.8):2.6;if(!SV.pu)SV.pu={};if(!SV.pu[k]){SV.pu[k]=1;title(PG[k].n,PG[k].c,1.6)}jolt(3,.05);lu=''}
+function runProg(k){k=k||curP();if(!k||mode!='play'||cut||CT||FX||sup&&sup.k==0||pcd[k]>0)return;const s=strong(k);if(PRUN[k](s)===false)return;PROGHIT=clock+1.6;pcd[k]=cdOf(k);for(const q in PG)if(q!=k&&!(pcd[q]>2.6))pcd[q]=k=='goto'?Math.max(pcd[q]||0,.8):2.6;if(!SV.pu)SV.pu={};if(!SV.pu[k]){SV.pu[k]=1;title(PG[k].n,PG[k].c,1.6)}jolt(3,.05);lu=''}
 const penTo=(x0,y0,x1,y1,c,col,w=1,p=1)=>{const n=Math.max(Math.abs(x1-x0),Math.abs(y1-y0),1)|0;for(let i=0;i<=n;i++)if(p==1||(i+(clock*40|0))%6<p*6)R(c,col,x0+(x1-x0)*i/n,y0+(y1-y0)*i/n,w,w)};
 const arenaB=()=>{const a=LV.amb.find(a=>a.st==1);return lock?[A0+4,A1-12]:a?[a.x0+3,a.x1-11]:[2,LW-12]};
 const PRUN={

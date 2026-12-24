@@ -4,7 +4,7 @@ const WHY={hog:['Hog','It is open only on its back. Wait, then hit'],goat:['Goat
 const guarded=e=>{if(e.r||e.ice>0||e.fling>0)return false;if(e.k=='hog')return e.st!=3;if(e.k=='goat')return e.st!=3&&(P.x+4-e.x-7)*e.dir>0;if(e.k=='fish')return e.big>.4;if(e.k=='scare')return e.zone>0;return false};
 const seen={};
 function clank(e){const[x,y]=mid(e);S.parry();e.hc=.25;P.vx=-sgn(x-P.x-4)*150;if(P.roll){P.roll=0;P.vy=-120;P.on=0}fxs.push({x:x-4,y:y-14,vx:0,vy:-14,t:.7,col:'#C9D4DC',n:-2,g:0});for(let i=0;i<5;i++)fxs.push({x:(x+P.x+4)/2,y,vx:rnd(90,-90),vy:rnd(20,-90),t:.25,col:'#FFFFFF',n:-1,g:200});jolt(2,.05);seen[e.k]=(seen[e.k]||0)+1;if(seen[e.k]<4)hint('Closed. '+WHY[e.k][1],2.6)}
-function cutStart(){if(!has('cut')||mode!='play'||cut||CT||cutCd>0||F.st=='spin'||F.st=='catch')return;CT={t:3.4,segs:[],cur:null,ph:0,i:0};S.mat();if(P)P.inv=Math.max(P.inv,.2)}
+function cutStart(){if(!has('cut')||mode!='play'||cut||CT||FX||sup&&sup.k==0||cutCd>0||F.st=='spin'||F.st=='catch')return;CT={t:3.4,segs:[],cur:null,ph:0,i:0};S.mat();if(P)P.inv=Math.max(P.inv,.2)}
 function cutDown(id,x,y){if(!CT||CT.ph||CT.cur||CT.segs.length>=cutMax())return;CT.cur={id,x0:x,y0:y,x1:x,y1:y}}
 function cutMove(id,x,y){const c=CT&&CT.cur;if(!c||c.id!=id)return;const dx=x-c.x0,dy=y-c.y0,d=Math.hypot(dx,dy),k=Math.min(1,175/(d||1));c.x1=c.x0+dx*k;c.y1=c.y0+dy*k}
 function cutUp(id){const c=CT&&CT.cur;if(!c||c.id!=id)return;CT.cur=null;if(Math.hypot(c.x1-c.x0,c.y1-c.y0)<12||CT.ph)return;const o=cx,p=cy;CT.segs.push({x0:c.x0+o,y0:c.y0+p,x1:c.x1+o,y1:c.y1+p,n:1+(Math.random()*9|0)});S.grab(3);if(CT.segs.length>=cutMax())CT.t=Math.min(CT.t,.35)}
