@@ -65,3 +65,10 @@ function orbStep(dt){restT+=dt;if(!has('orbit'))return;orbA+=dt*3;const x=P.x+4+
 /* friends in the last fight */
 function helpStep(b,dt){if(!has('friends')||b.ph<2||b.open>0&&b.open<.3)return;b.hw=(b.hw??4)-dt;if(b.hw<=0){b.hw=5.2;b.hn=((b.hn??-1)+1)%12;const k=AK[b.hn],s=b.x>(A0+A1)/2?-1:1;HP_={k,t:1.5,s,x:b.x+s*150,y:b.G,h:0};title(AN[k].n+'!',PG[AN[k].pg].n,1);S.sup(b.hn%5)}if(HP_){HP_.t-=dt;const u=1-HP_.t/1.5;HP_.x=lerp(b.x+HP_.s*150,b.x+HP_.s*18,ease(clamp(u*1.7,0,1)));HP_.y=lerp(b.G,b.y+20,ease(clamp(u*1.7-.3,0,1)));if(u>.62&&!HP_.h){HP_.h=1;harm(b,9);jolt(6,.06);burst(b.x,b.y,24,AN[HP_.k].h,1);rings.push({x:b.x,y:b.y,r:6,m:60,t:.35})}if(HP_.t<=0)HP_=null}}
 function helpDraw(c){if(HP_)beast(c,HP_.k,HP_.x-cx,HP_.y-cy+1,{K:2,dir:-HP_.s,ph:clock*16,m:1,air:1,t:clock,rim:1,mat:m1,a:clamp(HP_.t*3,0,1)})}
+
+/* a save as text: OVF1.<base64>.<check>. Only known fields and plain values come back in */
+const codeSum=s=>{let h=7;for(const c of s)h=(h*31+c.charCodeAt(0))>>>0;return h.toString(36)};
+function codeMake(){save();const b=btoa(JSON.stringify(SV));return'OVF1.'+b+'.'+codeSum(b)}
+function codeRead(t){try{const m=/OVF1\.([A-Za-z0-9+/=]+)\.([a-z0-9]+)/.exec(t.replace(/\s+/g,''));if(!m||codeSum(m[1])!=m[2])return null;const s=JSON.parse(atob(m[1])),B0=BLANK(),o={},ok=(v,d)=>v===null||typeof v=='boolean'||typeof v=='number'&&isFinite(v)||typeof v=='string'&&/^[\w .,:-]{0,40}$/.test(v)||typeof v=='object'&&d<5&&Object.entries(v).every(([k,q])=>/^[\w,.:-]{1,40}$/.test(k)&&ok(q,d+1));
+ if(!s||typeof s!='object')return null;for(const k in s)if((k in B0||k=='day'||k in SV)&&ok(s[k],0))o[k]=s[k];if(!(o.l>=0)||!o.un)return null;if(!o.v)upSave(o);return o}catch(e){return null}}
+function codeLoad(o){for(const k in SV)delete SV[k];Object.assign(SV,BLANK(),o);usedB={};for(const q of[seen,tips,pretold,les2])for(const k in q)delete q[k];endSeen=0;P=null;loaded=-1;time=SV.t;falls=SV.f;lvl=SV.l<NL?SV.l:0;part=SV.p||0;chk=SV.c||40;CFG.hp=maxHp();save();scr='home';mnDraw()}
