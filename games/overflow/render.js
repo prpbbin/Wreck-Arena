@@ -74,7 +74,7 @@ function solidsDraw(c){
   R(c,s.k=='mover'?'#7C6650':'#8C8574',x,y,s.w,s.h);R(c,s.k=='mover'?'#94795E':sn?'#E4E8E6':'#A8A08B',x,y,s.w,sn?2:1);R(c,s.k=='mover'?'#5C4534':'#6E6859',x,y+s.h-1,s.w,1);
   if(s.k=='mover'){for(let i=7;i<s.w-4;i+=8)R(c,'#5C4534',x+i,y+1,1,s.h-1);R(c,'#5C4534',x+4,y+s.h,2,3);R(c,'#5C4534',x+s.w-6,y+s.h,2,3)}if(s.k=='crumb'){R(c,'#6E6859',x+8,y+1,1,4);R(c,'#6E6859',x+17,y+3,1,5)}if(s.src){R(c,'#5F5A4E',x+8,y+2,1,3);R(c,'#5F5A4E',x+11,y+2,1,3);R(c,'#5F5A4E',x+14,y+2,1,3)}if(s.dyn)for(let k=8;k<s.h;k+=9)R(c,'#6E6859',x,y+k,s.w,1)}
 }
-function render(){
+function render(){if(AR&&!scr){arRender();return}fitC(W*2,VH*2);
  cx=Math.round(cam);cy=Math.round(cmy);m1=mx>.5;const sX=shake>0?Math.round(rnd(shake,-shake)*.5):0,sY=shake>0?Math.round(rnd(shake,-shake)*.5):0;
  if(st)return;if(FX){ox.setTransform(2,0,0,2,sX*2,sY*2);fxDraw(ox);hud();return}if(cut){cutDraw(sX,sY);return}
  actors(ac);ox.setTransform(1,0,0,1,0,0);ox.fillStyle=INKC;ox.fillRect(0,0,W*2,VH*2);ox.setTransform(2,0,0,2,sX*2,sY*2);

@@ -1,6 +1,6 @@
 /* Overflow on PlayMeen: access check, cloud save, Telegram's Back button, insets and haptics.
    The game itself is plain scripts that share globals, so they are loaded in order after the save has arrived. */
-const FILES = ['songs.js', 'songs2.js', 'audio.js', 'world.js', 'scenery.js', 'lands.js', 'cat.js', 'beasts.js', 'levels.js', 'levels2.js', 'journey.js', 'road2.js', 'views.js', 'road3.js', 'levels30.js', 'levels35.js', 'foes.js', 'game.js', 'bosses.js', 'bosses2.js', 'bosses35.js', 'plane.js', 'progs.js', 'rivals.js', 'meta.js', 'menu.js', 'cut.js', 'foes2.js', 'render.js', 'story.js', 'tale.js', 'input.js'];
+const FILES = ['songs.js', 'songs2.js', 'audio.js', 'world.js', 'scenery.js', 'lands.js', 'cat.js', 'beasts.js', 'levels.js', 'levels2.js', 'journey.js', 'road2.js', 'views.js', 'road3.js', 'levels30.js', 'levels35.js', 'foes.js', 'game.js', 'bosses.js', 'bosses2.js', 'bosses35.js', 'plane.js', 'progs.js', 'rivals.js', 'meta.js', 'menu.js', 'cut.js', 'foes2.js', 'render.js', 'story.js', 'tale.js', 'arena.js', 'arenabot.js', 'arenaui.js', 'input.js'];
 const KEY_ = 'ovf6', AT_ = 'ovf6at';
 
 (async () => {

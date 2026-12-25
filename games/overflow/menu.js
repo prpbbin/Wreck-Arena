@@ -61,7 +61,7 @@ function homePaint(c){const H=HM;sceneDraw(c,H.S,H.x*.8,12,W,mt);
 function linesPaint(c){const H=HM;for(const l of H.L){const x=l.x-H.x|0;if(x>W||x+l.w<0)continue;l.cl.forEach(([h,q],i)=>{const z=l.h[i],dn=Math.max(0,z)*.5|0,X=x+i*10,Y=l.y+dn;R(c,'#12191B',X,Y,10,13);R(c,'#2C393A',X,Y,9,11);R(c,'#4A5B5A',X,Y,9,1);R(c,'#1D2729',X,Y+10,9,1);if(h!=' '){const u=Math.min(0,z);if(u<-3){R(c,'#1B2527',X+1,Y+2,7,8)}c.drawImage(ltr(h,q),X+1,Math.round(Y+2+u))}})}}
 function logo(c){const s='OVERFLOW',e=ease(clamp(bootK,0,1)),k=W<336?2:3,K=k+(1-e)*(W<300?1:1),w=8*K*8,x0=lerp((W-w)/2,W*.035+2+padL(),e),y0=lerp(44,24,e);[...s].forEach((h,i)=>{const a=Math.max(0,Math.sin(mt*2.6-i*.55))**6*5+HM.all*3*(i%2?1:.4),x=x0+i*8*K,y=y0-a;for(const[d,q]of[[K+1,'#171D1F'],[K*.7,'#A5562F']])LG(c,h,x,y+d,q,K,i);for(const[dx,dy]of[[-1,0],[1,0],[0,-1]])LG(c,h,x+dx,y+dy,'#171D1F',K,i);LG(c,h,x,y,'#F6E9CC',K,i)})}
 function LG(c,h,x,y,q,K,i){c.drawImage(ltr(h,q),Math.round(x),Math.round(y),Math.round(8*K),Math.round(8*K));if(!i){const u=8*K/8;R(c,q,x+u,y-u*2,u,u*2);R(c,q,x+u*2,y-u,u,u);R(c,q,x+u*5,y-u*2,u,u*2);R(c,q,x+u*4,y-u,u,u)}}
-function menuDraw(d){mt+=d;clock+=d;AU.heat(.75);if(!boot)bootK=Math.min(1,bootK+d*2.6);
+function menuDraw(d){fitC(W*2,VH*2);mt+=d;clock+=d;AU.heat(.75);if(!boot)bootK=Math.min(1,bootK+d*2.6);
  if(!hA||hA[0].width!=W){const c=document.createElement('canvas');c.width=W;c.height=VH;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingEnabled=false;hA=[c,x];hB=mk(W,VH);hI=hB[1].createImageData(W,VH);h32=new Uint32Array(hI.data.buffer)}
  const c=hA[1];ox.setTransform(2,0,0,2,0,0);ox.globalAlpha=1;ox.imageSmoothingEnabled=false;
  if(scr=='map'){mapDraw(ox,d);return}
@@ -69,7 +69,7 @@ function menuDraw(d){mt+=d;clock+=d;AU.heat(.75);if(!boot)bootK=Math.min(1,bootK
  const home=scr=='home',r=home?HM.ring<=0?0:HM.ring<3.6?Math.min(230,HM.ring*150):Math.max(0,(4.6-HM.ring)*230):999;
  if(r>0){h32.fill(0);const X=W*.27,Y=HM.cy-8;digits(new Uint32Array(c.getImageData(0,0,W,VH).data.buffer),h32,W,VH,mt*4,home?(x,y)=>(x-X)**2+(y-Y)**2<r*r:null);hB[1].putImageData(hI,0,0);ox.drawImage(hB[0],0,0);if(home)linesPaint(ox);if(home)catDraw(ox,W*.27|0,HM.cy+1,{pose:HM.on?'run':HM.vy<0?'up':'down',ph:HM.ph,dir:1,K:1,lean:2,t:mt,mat:1,big:1})}
  if(home){logo(ox);if(boot){const s='Tap to start';if(mt%1.1<.75){const w=s.length*8,x=(W-w)/2;R(ox,'#171D1F',x-7,91,w+13,15);put(ox,s,x,95,'#F6DDA0')}}}
- else{ox.fillStyle='rgba(16,21,23,.6)';ox.fillRect(0,0,W,VH);if(scr=='cats'){const x=W*.17+padL()|0,y=134;R(ox,'#DDA24A',x-34,y,68,2);R(ox,'#6B4A24',x-30,y+2,60,3);catDraw(ox,x,y,{pose:mt%7<1.4?'duck':'idle',K:4.4,dir:1,t:mt,mat:1,breath:(mt*1.6|0)%2,blink:mt%3.1<.14,tail:Array.from({length:11},(_,i)=>[-4-i*.95-(i>7?-(i-7)*.8:0),-5-i*.95+Math.sin(mt*3+i*.4)*.8])})}}}
+ else{ox.fillStyle='rgba(16,21,23,.6)';ox.fillRect(0,0,W,VH);if(scr=='fighters')arMenuArt(ox);if(scr=='cats'){const x=W*.17+padL()|0,y=134;R(ox,'#DDA24A',x-34,y,68,2);R(ox,'#6B4A24',x-30,y+2,60,3);catDraw(ox,x,y,{pose:mt%7<1.4?'duck':'idle',K:4.4,dir:1,t:mt,mat:1,breath:(mt*1.6|0)%2,blink:mt%3.1<.14,tail:Array.from({length:11},(_,i)=>[-4-i*.95-(i>7?-(i-7)*.8:0),-5-i*.95+Math.sin(mt*3+i*.4)*.8])})}}}
 
 /* ---------- the map: one long road. Places without a name are still numbers ---------- */
 const MP={x:0,sel:0,cat:-1,drag:null,v:0};const zN=()=>open_(IN)?IN+1:IE+1,nX=i=>i*BW+85;
@@ -97,10 +97,10 @@ function snap(){const c=snapC[0];c.width=gc.width;c.height=gc.height;snapC[1].dr
 function wipe(work,o={}){if(ld)return;snap();paused=true;ld={t:0,ph:0,work,...o};$('mn').className='off';S.roll9();key.l=key.r=key.d=key.jump=0;pts.clear()}
 function load(n,work){const L=LEVELS[n],P3=L.parts,a=TIPS.filter(t=>!t[0]||has(t[0])),i=n==IH?NL-1:n;wipe(work,{card:1,i,name:n==IE?INF.day?'Level of the day':'Floor '+INF.floor:n==IH?BK[L.boss].name:P3?P3[part].n:L.n,top:P3?`Level ${n+1}. ${L.n}`:n==IE?'Infinity':n==IH?'Boss Hall':'A secret page',dots:P3?part:-1,tip:midOf(n,part)&&BK[midOf(n,part)[0]].an?`${BK[midOf(n,part)[0]].name} waits on this road${midOf(n,part)[1]<1?', for a friendly match':midOf(n,part)[1]<1.3?'. He is angry':'. Now it is serious'}.`:P3&&P3[part].meet&&!SV.un['m_'+P3[part].meet]?'Somebody is waiting for you on this road.':midOf(n,part)?`${BK[midOf(n,part)[0]].name} is on this road${midOf(n,part)[1]>1?', and it is stronger now':''}.`:!SV.t&&!n&&!part?TIPS[0][1]:a[tipN++%a.length][1]})}
 let hole;function iris(k){/* the world closes into a cat-shaped window */
- if(!hole){hole=mk(44,44);catDraw(hole[1],20,38,{pose:'idle',K:1,dir:1,t:0,tail:Array.from({length:9},(_,i)=>[-4-i*.9,-5-i])})}const b=wipeB;if(b[0].width!=W){b[0].width=W;b[0].height=VH}const x=b[1];x.imageSmoothingEnabled=false;x.globalCompositeOperation='source-over';x.fillStyle='#101517';x.fillRect(0,0,W,VH);if(k>.02){x.globalCompositeOperation='destination-out';x.drawImage(hole[0],W/2-20*k,VH/2-31*k,44*k,44*k)}ox.setTransform(2,0,0,2,0,0);ox.globalAlpha=1;ox.drawImage(b[0],0,0)}
+ if(!hole){hole=mk(44,44);catDraw(hole[1],20,38,{pose:'idle',K:1,dir:1,t:0,tail:Array.from({length:9},(_,i)=>[-4-i*.9,-5-i])})}const b=wipeB;if(b[0].width!=W){b[0].width=W;b[0].height=VH}const x=b[1];x.imageSmoothingEnabled=false;x.globalCompositeOperation='source-over';x.fillStyle='#101517';x.fillRect(0,0,W,VH);if(k>.02){x.globalCompositeOperation='destination-out';x.drawImage(hole[0],W/2-20*k,VH/2-31*k,44*k,44*k)}ox.setTransform(1,0,0,1,0,0);ox.globalAlpha=1;ox.drawImage(b[0],0,0,gc.width,gc.height)}
 const wipeB=mk(2,2);
 function loadDraw(d){const L=ld;L.t+=d;ox.setTransform(1,0,0,1,0,0);ox.globalAlpha=1;ox.imageSmoothingEnabled=false;const CLOSE=.42,OPEN=.5,DUR=L.card?1.9:.06;
- if(L.ph==0){ox.drawImage(snapC[0],0,0,W*2,VH*2);const q=clamp(L.t/CLOSE,0,1);iris(46*(1-q)**2.4);if(q>=1){L.ph=1;L.t=0;L.done=0;if(L.card){$('ldc').innerHTML=`<p>${L.top}</p><h1>${L.name}</h1>${L.dots>=0?`<div>${[0,1,2].map(k=>`<i class="${k<L.dots?'a':k==L.dots?'b':''}"></i>`).join('')}<span>Place ${L.dots+1} of 3</span></div>`:''}<small>${L.tip}</small>`;$('ldc').hidden=false}}return}
+ if(L.ph==0){ox.drawImage(snapC[0],0,0,gc.width,gc.height);const q=clamp(L.t/CLOSE,0,1);iris(46*(1-q)**2.4);if(q>=1){fitC(W*2,VH*2);L.ph=1;L.t=0;L.done=0;if(L.card){$('ldc').innerHTML=`<p>${L.top}</p><h1>${L.name}</h1>${L.dots>=0?`<div>${[0,1,2].map(k=>`<i class="${k<L.dots?'a':k==L.dots?'b':''}"></i>`).join('')}<span>Place ${L.dots+1} of 3</span></div>`:''}<small>${L.tip}</small>`;$('ldc').hidden=false}}return}
  if(L.ph==1){ox.setTransform(2,0,0,2,0,0);R(ox,'#101517',0,0,W,VH);
   if(L.card){const s=strip(L.i),x=Math.round(W*.06)+padL(),w=Math.min(BW,W*.42|0),y=34,h=112,q=clamp(L.t/(DUR-.25),0,1),X=x+q*w;R(ox,'#6B4A24',x-4,y-4,w+8,h+8);R(ox,'#DDA24A',x-4,y-4,w+8,2);R(ox,'#101517',x-1,y-1,w+2,h+2);const sy=40;ox.drawImage(s.m,40,sy,w,h,x,y,w,h);if(q>0)ox.drawImage(s.n,40,sy,Math.max(1,q*w|0),h,x,y,Math.max(1,q*w|0),h);
    for(let k=0;k<14;k++)dig(ox,(k*3+(mt*20|0))%10,X-1+(k*7+(mt*30|0))%7,y+k*8,k%3?'#8FA39A':'#F6DDA0');catDraw(ox,X-10,y-sy+gY(L.i*BW+q*w-10)+1,{pose:'run',ph:L.t*17,dir:1,K:1.25,lean:2,t:mt,rim:.6,big:1,tail:Array.from({length:9},(_,i)=>[-4-i*1.3,-5-i*.4+Math.sin(L.t*9+i*.5)])});
@@ -111,7 +111,7 @@ function loadDraw(d){const L=ld;L.t+=d;ox.setTransform(1,0,0,1,0,0);ox.globalAlp
 
 /* ---------- screens ---------- */
 const mn=h=>{$('mn').innerHTML=h;$('mn').hidden=!h},on_=(s,f)=>$('mn').querySelectorAll(s).forEach(b=>b.onclick=()=>{S.spin();f(b.dataset)});
-const openMenu=(t,quick)=>{const f=()=>{scr=t;$('card').hidden=true;fromGame=0;$('les').className=$('say').className='';AU.quiet(0);AU.state(0,0);AU.track('menu');if(t=='map')mapOpen();mnDraw()};if(P)SV.bank=P.bits;quick||scr&&(t=='map')==(scr=='map')?f():wipe(f)},hub=t=>openMenu(t||'home');
+const openMenu=(t,quick)=>{const f=()=>{scr=t;AR=null;$('card').hidden=true;fromGame=0;$('les').className=$('say').className='';AU.quiet(0);AU.state(0,0);AU.track('menu');if(t=='map')mapOpen();mnDraw()};if(P)SV.bank=P.bits;quick||scr&&(t=='map')==(scr=='map')?f():wipe(f)},hub=t=>openMenu(t||'home');
 const head=(t,x='')=>`<div class="hd"><button class="pb" data-k="home">Back</button><h2>${t}</h2>${x}<span class="bk"><i></i>${SV.bank}</span></div>`;
 const bar=(k,n)=>`<div class="rw"><div><b>${n}</b></div><button class="st" data-v="${k}" aria-label="${n} ${SET[k]} of 4">${[1,2,3,4].map(i=>`<i class="${i<=SET[k]?'on':''}"></i>`).join('')}<em>${SET[k]?'':'Off'}</em></button></div>`;
 const setRows=()=>bar('m','Music')+bar('s','Sounds')+`<div class="rw"><div><b>Screen shake</b></div><button class="pb" data-v="sh">${SET.sh?'On':'Off'}</button></div>`;
@@ -119,8 +119,8 @@ const setBind=f=>on_('[data-v]',d=>{const k=d.v;SET[k]=k=='sh'?+!SET.sh:(SET[k]+
 const placeN=()=>{const L=LEVELS[SV.l]||LEVELS[0];return L.parts?L.parts[SV.p||0].n:L.n};
 const resume=()=>{lvl=clamp(SV.l||0,0,NL-1);part=SV.p||0;const c=SV.c||40;loaded=-1;load(lvl,()=>{scr=null;mn('');playLevel(lvl,c)})};
 const enter=i=>{if(i==IE&&!INF.day){INF.floor=1;infRoll()}loaded=-1;part=0;hitsL=timeL=0;go(i)};
-function mnDraw(){const old=$('mn').querySelector('.ls'),sc=old?old.scrollTop:0;let h='';$('mn').className='s_'+scr;
- if(scr=='home'){if(boot){mn('');return}const fresh=!SV.t&&!SV.cl[0],I=[['map','Map'],...(SV.cl[0]||SV.test?[['boss','Bosses'],['lab','Lab'],['cats','Cats']]:[]),...(SV.cl[0]||has('dash')?[['book','Book']]:[]),['set','Settings']];
+function mnDraw(){if(arScreens())return;const old=$('mn').querySelector('.ls'),sc=old?old.scrollTop:0;let h='';$('mn').className='s_'+scr;
+ if(scr=='home'){if(boot){mn('');return}const fresh=!SV.t&&!SV.cl[0],I=[['arena','Arena'],['map','Map'],...(SV.cl[0]||SV.test?[['boss','Bosses'],['lab','Lab'],['cats','Cats']]:[]),...(SV.cl[0]||has('dash')?[['book','Book']]:[]),['set','Settings']];
   mn(`<div class="hm"><button id="pl" class="pb hot"><b>${fresh?'Play':'Continue'}</b><small>${fresh?'Level 1. Village':`Level ${SV.l+1}. ${placeN()}`}</small></button><div class="gr n${I.length}">${I.map(([k,n])=>`<button class="pb" data-k="${k}">${n}</button>`).join('')}</div></div>`);$('pl').onclick=()=>{S.check();resume()}}
  if(scr=='map'){const i=MP.sel,L=LEVELS[i],o=open_(i),pr=[0,1,2].filter(k=>SV.pr[i*3+k]).length,cur=i==SV.l&&i<NL&&(SV.p>0||SV.c>40),q=(k,t)=>`<span class="${k?'y':''}"><i class="s${k?1:0}"></i>${t}</span>`;
   const tr_=trust(),nm=i==IE?'Infinity':i==IN?'Null':`${i+1}. ${o?L.n:'?'}`,ds=!o?i==IE?'Win against the last boss first':`Finish level ${i} first. This place has no name yet`:i==IE?SV.best?'Your best: floor '+SV.best:'An endless road with random laws':i==IN?'A secret page':L.parts.map((p,k)=>SV.cl[i]||i==SV.l&&k<=(SV.p||0)||SV.test?p.n:'?').join(', ');
@@ -140,14 +140,14 @@ function mnDraw(){const old=$('mn').querySelector('.ls'),sc=old?old.scrollTop:0;
 
 /* ---------- pause: only what you need in the middle of a jump ---------- */
 let pz=0,mx0=0;
-function pauseGame(){if(mode!='play'||cut||st||scr||ld||pz)return;pz=1;paused=true;mx0=mx;mx=1;save();pauseDraw()}
+function pauseGame(){if(AR&&!scr){arPause();return}if(mode!='play'||cut||st||scr||ld||pz)return;pz=1;paused=true;mx0=mx;mx=1;save();pauseDraw()}
 function pauseEnd(){pz=0;mx=mx0;paused=false;mn('')}
 function pauseDraw(s){const L=LEVELS[lvl];$('mn').className='s_pause';
  if(s){mn('<div class="ps wide"><h2>Settings</h2>'+setRows()+'<button class="pb hot" id="bk">Back</button></div>');setBind(()=>pauseDraw(1));$('bk').onclick=()=>pauseDraw();return}
  mn(`<div class="ps"><h2>Pause</h2><p>${L.parts?`${PT().n}, place ${part+1} of 3`:lvl==IH?BK[L.boss].name:lvl==IE&&!INF.day?'Floor '+INF.floor:L.n}</p><button class="pb hot" id="cn">Continue</button><button class="pb" id="rs">Start this place again</button><button class="pb" id="se">Settings</button><button class="pb" id="lv">Leave</button></div>`);
  $('cn').onclick=pauseEnd;$('rs').onclick=()=>{pz=0;mx=0;mn('');go(lvl)};$('se').onclick=()=>{S.spin();pauseDraw(1)};$('lv').onclick=()=>{pz=0;mx=0;mn('');openMenu(lvl==IH?'boss':lvl<NL?'home':'map')}}
 const menu=pauseGame,mapCard=()=>hub('map');
-const backKey=()=>{if(ld)return;if(pz)pauseEnd();else if(scr&&scr!='home')openMenu('home');else pauseGame()};
+const backKey=()=>{if(ld)return;if(AR&&!scr){arPause();return}if(scr=='fighters'){openMenu('arena');return}if(pz)pauseEnd();else if(scr&&scr!='home')openMenu('home');else pauseGame()};
 
 /* a small picture on the map for every new land: the first thing that grows there, and who lives there */
 function landNew(c,g,i){const L=LEVELS[i],dk0=wcC,sx=[24,128];const w0=wc;const old=gh.length;const k=L.ally||{tree:'owl',bazaar:'mag',volcano:'rac',plains:'frog',coast:'oct',heap:'spi',lake:'snake',grove:'deer',orbit:'hare',turing:'mag',hotel:'wolf',stones:'fox'}[L.id];

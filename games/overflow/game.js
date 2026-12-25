@@ -246,6 +246,7 @@ function bossDie(){const b=B;b.on=0;b.bar=0;b.bm=[];Object.assign(LAW,{flip:0,mi
 
 /* ---------- main step ---------- */
 function step(dt){
+ if(AR&&!scr){if(!ld&&!AR.pan){arStep(dt);if(AR.done&&(AR.end>2.2))arEnd()}return}
  if(paused||st||ld||!P)return;clock+=dt;if(hintT>0&&(hintT-=dt)<=0)$('hint').className='';
  if(FX||fxCd>0){fxStep(dt);if(FX){for(const p of fxs){p.t-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt}fxs=fxs.filter(p=>p.t>0);for(const l of[ghosts,rings]){for(const g of l){g.t-=dt;if(g.m)g.r=lerp(g.r,g.m,8*dt)}for(let i=l.length;i--;)if(l[i].t<=0)l.splice(i,1)}shake=Math.max(0,shake-dt*22);{const p=P.x+4+FX.d*34,q=P.y;cam+=(clamp(p-W/2,0,LW-W)-cam)*(1-Math.exp(-dt*4));cmy+=(Math.min(q-90,WH-VH)-cmy)*(1-Math.exp(-dt*4))}return}}
  if(cut){cut.t+=dt;if(cut.t<.75){if((cut.t*16|0)!=cut.sp){cut.sp=cut.t*16|0;S.spin()}}else if(!cut.hit){cut.hit=1;S.sup(cut.k);title(SUP[cut.k].n,SUP[cut.k].s,2.1);jolt(6)}shake=Math.max(0,shake-dt*20);if(cut.t>cut.len)superGo(cut.k);return}

@@ -134,6 +134,7 @@ the world turns into a matrix of numbers. Interface in simple English.
   The order of the levels is `ORD` in `levels35.js`, the animals are in `beasts.js`, their fights in `rivals.js`,
   their words in `tale.js`, new ground in `road2.js`
 - Saves of the older ten-level game and of the thirty-level game are moved to the new numbers by `fixSave` in `meta.js`
+- Arena (`arena.js` rules and fighters, `arenabot.js` bots, `arenaui.js` modes, screens, drawing): platform fights with 13 fighters. Survival (waves, upgrades), The Strongest (26 places), Free fight. Bots see the game with a delay, predict, simulate their way back and remember the player's habits
 - Saves: Telegram CloudStorage (`overflow_save`) plus a local copy; the newer one wins
 - Phone: landscape, the left thumb moves, buttons on the right. Keyboard: arrows or WASD, J hit, K dash, L Fortune, E Cut, Esc pause
 - On localhost the Telegram check is skipped
